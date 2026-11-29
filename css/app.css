@@ -595,10 +595,6 @@ body.board-modus .hinweisband { display: none; }
 .bs-leer, .bs-tipp { color: var(--text-3); font-size: 13px; margin: 4px 0 0; }
 .board-hinweis { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: rgba(95,168,240,.15); border: 1px solid rgba(95,168,240,.4); color: #cfe3fb; font-size: 14px; pointer-events: none; }
 .fz-geist { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; padding: 10px 14px; border-radius: 10px; background: #2b3440; border: 1px solid #5fa8f0; color: #fff; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
-.symbol-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.symbol-wahl { display: grid; justify-items: center; gap: 6px; padding: 12px 8px; border-radius: var(--radius-k); background: #000; border: 1px solid var(--linie); cursor: pointer; color: var(--text-2); font-size: 13px; }
-.symbol-wahl:hover { border-color: var(--linie-stark); color: var(--text); }
-.symbol-vorschau { display: grid; place-items: center; padding: 14px; background: #000; border-radius: var(--radius-k); }
 .zuordnung-liste { display: grid; gap: 6px; }
 .zuordnung-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 12px; border-radius: var(--radius-k); background: var(--flaeche-2); border: 1px solid var(--linie); }
 @media (max-width: 900px) { .board-seite { width: 190px; } .bl-titel span { display: none; } }
@@ -751,3 +747,15 @@ a.marke { text-decoration: none; color: var(--text); min-height: 44px; display: 
 .nachschub-raster > .kachel { height: 100%; min-height: 0; }
 @media (max-width: 1024px) { .nachschub-raster { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .nachschub-raster { grid-template-columns: 1fr; grid-auto-rows: auto; } }
+
+/* Version 5: Fußzeile mit Copyright und „Rechtliches“ */
+.fusszeile { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); color: var(--text-3); font-size: 12.5px; }
+.fusslink { background: none; border: 0; padding: 4px 2px; color: var(--text-2); font: inherit; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; }
+.fusslink:hover { color: var(--text); }
+body.board-modus .board { bottom: calc(34px + env(safe-area-inset-bottom)); }
+body.board-modus .fusszeile { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--bg, #0c0e11); border-top: 1px solid var(--linie); }
+.rechtliches h4 { margin: 14px 0 4px; font-size: 14px; }
+.rechtliches h4:first-child { margin-top: 0; }
+.rechtliches p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
