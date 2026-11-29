@@ -12,7 +12,7 @@
 
 import {
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
-  LINIENFARBEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, felder,
+  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
   leererEinsatzstand,
 } from "./struktur.js";
@@ -828,7 +828,9 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
         const von = pruefen(a.von);
         const nach = pruefen(a.nach);
         if (von.art === nach.art && von.id === nach.id) throw new FachFehler("Bitte zwei verschiedene Elemente verbinden.");
-        brd.linien.push({ id: neueId(), art: "verbindung", von, nach, stil, farbe: f });
+        const form = a.form ?? "gerade";
+        if (!LINIENFORMEN.some((x) => x.key === form)) throw new FachFehler("Ungültiger Linienverlauf.");
+        brd.linien.push({ id: neueId(), art: "verbindung", von, nach, stil, farbe: f, form });
         return log("verbindung", "angelegt", null, null);
       }
       if (a.art === "frei") {
@@ -846,6 +848,17 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
         e.stil = a.stil;
       }
       if (a.farbe !== undefined) e.farbe = farbe(a.farbe);
+      if (a.form !== undefined) {
+        if (e.art !== "verbindung" || !LINIENFORMEN.some((x) => x.key === a.form)) throw new FachFehler("Ungültiger Linienverlauf.");
+        e.form = a.form;
+      }
+      return [];
+    }
+    case "anordnen": {
+      // Mehrere Abschnitte auf einmal neu ausrichten (reine Anordnung, wie Verschieben nicht protokolliert)
+      if (!Array.isArray(a.positionen) || a.positionen.length > 500) throw new FachFehler("Ungültige Anordnung.");
+      const neu = a.positionen.map((p) => ({ e: element(brd, "abschnitt", p?.id), x: koordinate(p?.x), y: koordinate(p?.y) }));
+      for (const p of neu) { p.e.x = p.x; p.e.y = p.y; }
       return [];
     }
     case "ansicht": {

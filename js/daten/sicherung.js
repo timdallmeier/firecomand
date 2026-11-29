@@ -3,7 +3,7 @@
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
 import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6 } from "./migration.js";
-import { ABSCHNITTSARTEN, EINSATZARTEN, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
+import { ABSCHNITTSARTEN, EINSATZARTEN, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
@@ -66,7 +66,9 @@ function boardPruefen(q, nr) {
     if (!LINIENSTILE.some((x) => x.key === l.stil) || !LINIENFARBEN.some((x) => x.key === l.farbe)) fehler();
     if (l.art === "verbindung") {
       if (!existiert(l.von) || !existiert(l.nach)) continue;   // verwaiste Verbindung auslassen
-      b.linien.push({ id: id(l.id), art: "verbindung", von: { art: l.von.art, id: l.von.id }, nach: { art: l.nach.art, id: l.nach.id }, stil: l.stil, farbe: l.farbe });
+      const form = l.form ?? "gerade";
+      if (!LINIENFORMEN.some((x) => x.key === form)) fehler();
+      b.linien.push({ id: id(l.id), art: "verbindung", von: { art: l.von.art, id: l.von.id }, nach: { art: l.nach.art, id: l.nach.id }, stil: l.stil, farbe: l.farbe, form });
     } else if (l.art === "frei" && Array.isArray(l.punkte) && l.punkte.length >= 2 && l.punkte.length <= 2000
       && l.punkte.every((p) => istKoord(p?.[0]) && istKoord(p?.[1]))) {
       b.linien.push({ id: id(l.id), art: "frei", punkte: l.punkte.map((p) => [p[0], p[1]]), stil: l.stil, farbe: l.farbe });

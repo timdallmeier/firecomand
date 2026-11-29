@@ -207,6 +207,12 @@ export const LINIENFARBEN = [
   { key: "blau", name: "Blau", wert: "#5fa8f0" },
   { key: "gruen", name: "Grün", wert: "#4fc28a" },
 ];
+// Verlauf einer Verbindung: rechtwinklig (Organigramm, Standard) oder gerade
+export const LINIENFORMEN = [
+  { key: "rechtwinklig", name: "Rechtwinklig" },
+  { key: "gerade", name: "Gerade" },
+];
+
 export const LINIENSTILE = [
   { key: "fuehrung", name: "Führung / Struktur (durchgezogen)" },
   { key: "kommunikation", name: "Kommunikation (gestrichelt)" },
