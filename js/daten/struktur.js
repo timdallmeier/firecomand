@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -196,7 +196,34 @@ export function leererEinsatzstand() {
     naechste_position_id: 1,
     leer_bestaetigt: {},      // { katKey: true }
     board: leeresBoard(),     // Einsatzabschnitte / Whiteboard
+    etb: leeresEtb(),         // Einsatztagebuch
+    meldestellen: standardMeldestellen(),   // „Wer wurde informiert?“
   };
+}
+
+// ---- Einsatztagebuch (ETB) --------------------------------------------------
+export const ETB_ARTEN = [
+  { key: "meldung", name: "Meldung" },
+  { key: "befehl", name: "Befehl / Auftrag" },
+  { key: "lage", name: "Lage" },
+  { key: "entscheidung", name: "Entscheidung" },
+  { key: "information", name: "Information" },
+];
+export const ETB_WEGE = [
+  { key: "funk", name: "Funk" },
+  { key: "telefon", name: "Telefon" },
+  { key: "persoenlich", name: "Persönlich" },
+  { key: "mail", name: "Mail" },
+];
+// Einträge sind nach dem Speichern unveränderlich. Korrektur nur über einen neuen Eintrag („Berichtigung“).
+export function leeresEtb() {
+  return { eintraege: [], naechste_nr: 1, abgeschlossen: null };
+}
+
+// Zu informierende Stellen (Standardliste je Einsatz, um weitere ergänzbar)
+export const MELDESTELLEN_STANDARD = ["Rufbereitschaft AB", "Rufbereitschaft AS", "Rufbereitschaft WS", "Betroffener Betrieb", "Nachbarbetriebe"];
+export function standardMeldestellen() {
+  return { liste: MELDESTELLEN_STANDARD.map((name, i) => ({ id: i + 1, name, kontakte: [] })), naechste_id: MELDESTELLEN_STANDARD.length + 1 };
 }
 
 

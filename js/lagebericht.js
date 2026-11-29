@@ -2,7 +2,7 @@
 // Enthält nur erfasste Werte – nichts wird ergänzt oder geschätzt.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, LINIENFARBEN, staerkeText } from "./daten/struktur.js";
+import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, staerkeText } from "./daten/struktur.js";
 import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
 import { datumZeit, dauer, dialog, esc, toast } from "./ui.js";
@@ -366,7 +366,45 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   const texte = board.board.texte.map((t) => t.text.replace(/\n/g, " · "));
   if (texte.length) { r.unterabschnitt("Notizen"); for (const t of texte) { r.absatz(`•  ${t}`); r.y += 2; } }
 
-  // Teil 3 „Lagebild“ folgt, sobald das Lagebild in der App umgesetzt ist.
+  // ===== Teil 3: Einsatztagebuch =============================================
+  r.teil(3, "Einsatztagebuch", kopfzeile);
+  const uhrz = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const etb = d.etb;
+  r.unterabschnitt("Wer wurde informiert?");
+  if (!d.meldestellen.length) r.absatz("Für diesen Einsatz ist keine Meldeliste hinterlegt.", { farbe: FARBE.grau });
+  else {
+    r.tabelle(
+      [{ titel: "Stelle", anteil: 1.6 }, { titel: "Informiert um", anteil: 1.3 }, { titel: "Durch", anteil: 1.2 }, { titel: "Notiz", anteil: 2.4 }],
+      d.meldestellen.map((m) => (m.kontakte.length
+        ? { zellen: [m.name, m.kontakte.map((k) => `${uhrz(k.zeit)} Uhr`).join(", "), [...new Set(m.kontakte.map((k) => k.durch).filter(Boolean))].join(", "),
+          m.kontakte.map((k) => k.notiz).filter(Boolean).join(" · ")] }
+        : { zellen: [m.name, "nicht informiert", "", ""], farben: [, FARBE.rot] })),
+    );
+  }
+  r.unterabschnitt(`Einträge (${etb.eintraege.length})`);
+  if (!etb.eintraege.length) r.absatz("Keine Einträge.", { farbe: FARBE.grau });
+  else {
+    const art = (k) => ETB_ARTEN.find((a) => a.key === k)?.name || k;
+    const weg = (k) => ETB_WEGE.find((w) => w.key === k)?.name || "";
+    r.tabelle(
+      [{ titel: "Nr.", anteil: 0.45 }, { titel: "Zeit", anteil: 0.6 }, { titel: "Art", anteil: 1.05 }, { titel: "Von → An", anteil: 1.4 },
+        { titel: "Text", anteil: 4.2 }, { titel: "Erfasst von", anteil: 1.1 }],
+      etb.eintraege.map((x) => {
+        const nach = Math.abs(Date.parse(x.erfasst_am) - Date.parse(x.zeit)) > 90000;
+        const vorsatz = [x.berichtigt_nr ? `[Berichtigung zu Nr. ${x.berichtigt_nr}]` : "", x.berichtigt_durch ? `[berichtigt durch Nr. ${x.berichtigt_durch}]` : ""].filter(Boolean).join(" ");
+        return {
+          zellen: [String(x.nr), uhrz(x.zeit), `${art(x.art)}${x.weg ? ` · ${weg(x.weg)}` : ""}`, (x.von || x.an) ? `${x.von || "—"} → ${x.an || "—"}` : "",
+            `${vorsatz ? `${vorsatz} ` : ""}${x.text}`, `${x.automatisch ? "automatisch" : x.benutzer || ""}${nach ? ` · nachgetragen ${uhrz(x.erfasst_am)}` : ""}`],
+          farben: x.berichtigt_durch ? [FARBE.hell, FARBE.hell, FARBE.hell, FARBE.hell, FARBE.hell, FARBE.hell] : null,
+        };
+      }),
+      { groesse: 8.5 },
+    );
+    r.absatz("Einträge sind nach dem Speichern unveränderlich. Korrekturen erfolgen ausschließlich als neuer Eintrag („Berichtigung“).", { groesse: 8.5, farbe: FARBE.grau });
+  }
+  if (etb.abgeschlossen) { r.y += 4; r.absatz(`Einsatztagebuch abgeschlossen am ${datumZeit(etb.abgeschlossen.zeit)} Uhr${etb.abgeschlossen.von ? ` von ${etb.abgeschlossen.von}` : ""}.`, { fett: true }); }
+
+  // Teil 4 „Lagebild“ folgt, sobald das Lagebild in der App umgesetzt ist.
 
   r.fusszeilen();
   return pdf.erzeugen({ titel: `Lagebericht Einsatz ${e.nummer} – ${e.stichwort}`, autor: bearbeiter || "FIRECOMMAND" });

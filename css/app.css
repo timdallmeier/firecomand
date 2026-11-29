@@ -759,3 +759,55 @@ body.board-modus .fusszeile { position: fixed; left: 0; right: 0; bottom: 0; pad
 .rechtliches h4 { margin: 14px 0 4px; font-size: 14px; }
 .rechtliches h4:first-child { margin-top: 0; }
 .rechtliches p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+
+/* Version 6: Einsatztagebuch, Meldeliste, Lagemeldung, Übergabe */
+.hub { grid-template-columns: repeat(2, 1fr); }
+.knopf-etb { background: #2a1b18; border-color: rgba(224,85,63,.55); color: #ffb3a6; font-weight: 700; }
+.knopf-etb:hover { background: #3a221d; }
+.seitenkopf { flex-wrap: wrap; }
+.etb-block { display: grid; gap: 12px; margin-top: 22px; }
+.meldeliste { display: grid; gap: 8px; }
+.melde-zeile { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 12px 14px;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius-k); }
+.melde-zeile.offen { border-color: rgba(213,160,59,.45); }
+.melde-punkt { width: 12px; height: 12px; border-radius: 50%; background: var(--warn); }
+.melde-zeile.erledigt .melde-punkt { background: var(--ok); }
+.melde-name { display: grid; gap: 2px; }
+.melde-name span { font-size: 13px; color: var(--text-2); }
+.melde-zeile.offen .melde-name span { color: var(--warn); }
+.etb-filter { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.etb-filter .seg { flex: 1 1 520px; }
+.etb-filter input[type=search] { flex: 0 1 240px; min-height: 44px; }
+.etb-liste { display: grid; gap: 10px; }
+.etb-eintrag { background: var(--flaeche); border: 1px solid var(--linie); border-left: 4px solid var(--linie-stark); border-radius: var(--radius-k); padding: 12px 14px; display: grid; gap: 6px; }
+.etb-eintrag.art-meldung { border-left-color: var(--info); }
+.etb-eintrag.art-befehl { border-left-color: var(--akzent); }
+.etb-eintrag.art-lage { border-left-color: var(--ok); }
+.etb-eintrag.art-entscheidung { border-left-color: var(--violett); }
+.etb-eintrag.art-information { border-left-color: var(--text-3); }
+.etb-eintrag.auto { background: #11151a; }
+.etb-eintrag.berichtigt .etb-text { color: var(--text-3); text-decoration: line-through; text-decoration-color: rgba(224,85,63,.6); }
+.etb-kopf { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.etb-nr { font-weight: 700; color: var(--text); }
+.etb-zeit { font-weight: 700; color: var(--text); font-size: 15px; }
+.etb-art { font-weight: 650; text-transform: uppercase; letter-spacing: .05em; font-size: 11.5px; }
+.etb-vonan { margin-left: auto; color: var(--text); }
+.etb-text { font-size: 15px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.etb-fuss { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-3); min-height: 28px; }
+.etb-fuss .knopf { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.etb-hinweis { font-size: 12.5px; color: var(--warn); font-weight: 600; }
+.etb-zitat { margin: 0; padding: 10px 14px; border-left: 3px solid var(--warn); background: var(--bg); border-radius: 8px; color: var(--text-2); font-size: 14px; }
+.seg.umbruch { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.zwei-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .zwei-spalten { grid-template-columns: 1fr; } }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; scrollbar-width: none; }
+.chips .chip { grid-row: auto; grid-column: auto; flex: none; border: 1px solid var(--linie); color: var(--text-2); cursor: pointer; font: inherit; font-size: 13px; }
+.chips .chip:hover { color: var(--text); border-color: var(--linie-stark); }
+.zeit-wahl { display: flex; gap: 10px; align-items: center; }
+.zeit-wahl .seg { flex: 0 0 240px; }
+.zeit-wahl input[type=time] { min-height: 44px; }
+.lm-vorschau { margin: 0; padding: 12px 14px; background: var(--bg); border: 1px solid var(--linie); border-radius: var(--radius-k);
+  font: 13.5px/1.55 var(--schrift); white-space: pre-wrap; color: var(--text); max-height: 260px; overflow: auto; user-select: text; -webkit-user-select: text; }
+.ue-punkt { padding: 8px 12px; border-radius: 8px; background: var(--bg); font-size: 14px; border-left: 3px solid var(--linie-stark); }
+.ue-punkt.warn { border-left-color: var(--warn); }
+.ue-punkt.ok { border-left-color: var(--ok); }

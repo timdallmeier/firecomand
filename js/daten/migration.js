@@ -2,7 +2,7 @@
 // Werte, die sich nicht eindeutig übertragen lassen, werden NICHT still gelöscht,
 // sondern mit ihrem alten Wert im Protokoll dokumentiert (Aktion "verworfen").
 
-import { START_STATUS, STATUS_ERLAUBT, initialeObjekte, leereStaerke, leeresBoard } from "./struktur.js";
+import { leeresEtb, standardMeldestellen, START_STATUS, STATUS_ERLAUBT, initialeObjekte, leereStaerke, leeresBoard } from "./struktur.js";
 
 const jetzt = () => new Date().toISOString().replace(/\.\d{3}Z$/, "+00:00");
 
@@ -177,4 +177,18 @@ export function migriereV5zuV6(stamm, einsaetze) {
   }
   stamm.schema = 6;
   return eintraege;
+}
+
+/**
+ * Schema 6 → 7: Einsatztagebuch und Meldeliste. Laufende Einsätze erhalten ein leeres ETB und die
+ * Standard-Meldeliste; beendete ein leeres ETB ohne Meldeliste (dort wurde nichts dokumentiert –
+ * eine leere Liste „nicht informiert“ würde Falsches suggerieren).
+ */
+export function migriereV6zuV7(stamm, einsaetze) {
+  for (const e of einsaetze) {
+    e.stand.etb ||= leeresEtb();
+    e.stand.meldestellen ||= e.status === "laufend" ? standardMeldestellen() : { liste: [], naechste_id: 1 };
+  }
+  stamm.schema = 7;
+  return [];
 }

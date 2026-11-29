@@ -11,6 +11,7 @@
 //   #/einsatz/<id>/fahrzeuge    Fahrzeugübersicht
 //   #/einsatz/<id>/abrollbehaelter  Abrollbehälterübersicht
 //   #/einsatz/<id>/atemschutz   Atemschutz (Pressluftatmer, Masken, CSA)
+//   #/einsatz/<id>/etb          Einsatztagebuch mit Meldeliste
 //   #/einsatz/<id>/nachschub    Nachschub (Kraftstoff, PSA, Schaummittel, Schläuche, Verpflegung, Ölbindemittel)
 //   #/bereitstellungsraeume     Bereitstellungsräume (vorbereitet, folgt)
 
@@ -20,6 +21,8 @@ import { oeffneAnzahl, oeffneVorrat } from "./bestaende.js";
 import { zeigeBoard } from "./board.js";
 import { renderDashboard } from "./dashboard.js";
 import { zeigeNachschub } from "./nachschub.js";
+import { etbDialog, uebergabeDialog, zeigeEtb } from "./etb.js";
+import { oeffneLagemeldung } from "./lagemeldung.js";
 import { icon } from "./symbole.js";
 import { zeigeFlaechenlage } from "./flaechenlage.js";
 import { oeffneLagebericht } from "./lagebericht.js";
@@ -144,7 +147,9 @@ function einsatzLeiste(d) {
           ${laufend ? `· <b class="laufend-text">laufend seit ${esc(dauer(e.beginn))}</b>` : `· beendet ${esc(datumZeit(e.ende))}`}</div>
       </div>
       <div class="el-aktionen">
-        ${laufend ? `<button class="knopf" type="button" data-aktion="bearbeiter" title="Bearbeiter ändern">Bearbeiter: ${esc(e.bearbeiter || "–")}</button>` : ""}
+        ${laufend ? `<button class="knopf knopf-etb" type="button" data-aktion="etb-neu" title="Neuer Eintrag im Einsatztagebuch">+ ETB</button>
+          <button class="knopf" type="button" data-aktion="lagemeldung">Lagemeldung</button>
+          <button class="knopf" type="button" data-aktion="bearbeiter" title="Einsatz übergeben">Bearbeiter: ${esc(e.bearbeiter || "–")}</button>` : ""}
         <button class="knopf" type="button" data-aktion="protokoll">Protokoll</button>
         <button class="knopf knopf-primaer" type="button" data-aktion="lagebericht">Lagebericht erzeugen</button>
         ${laufend ? `<button class="knopf knopf-gefahr" type="button" data-aktion="beenden">Einsatz beenden</button>` : ""}
@@ -180,6 +185,12 @@ function einsatzHub(d) {
         <span class="hub-titel">Einsatzabschnitte</span>
         <span class="hub-text">${ab.anzahl ? `${ab.anzahl} ${ab.anzahl === 1 ? "Abschnitt" : "Abschnitte"} · ${ab.zugeordnet} Fahrzeuge zugeordnet` : "Einsatzstellenstruktur auf dem Whiteboard aufbauen"}</span>
       </a>
+      <a class="hubkachel" href="#/einsatz/${e.id}/etb">
+        <span class="hub-icon">${icon("etb", 30)}</span>
+        <span class="hub-titel">Einsatztagebuch</span>
+        <span class="hub-text">${d.etb.eintraege.length} ${d.etb.eintraege.length === 1 ? "Eintrag" : "Einträge"}${d.meldestellen.length
+          ? ` · ${d.meldestellen.filter((m) => m.kontakte.length).length} von ${d.meldestellen.length} Stellen informiert` : ""}</span>
+      </a>
       <div class="hubkachel gesperrt" aria-disabled="true">
         <span class="badge folgt">folgt</span>
         <span class="hub-icon">${icon("lagebild", 30)}</span>
@@ -205,6 +216,8 @@ async function darstellen() {
     zeigeAtemschutz(m, ctx);
   } else if (zustand.ansicht === "nachschub") {
     zeigeNachschub(m, ctx);
+  } else if (zustand.ansicht === "etb") {
+    zeigeEtb(m, ctx);
   } else if (zustand.ansicht === "hub") {
     m.innerHTML = einsatzLeiste(d) + einsatzHub(d);
   } else if (d.einsatz.art === "flaeche") {
@@ -327,6 +340,12 @@ function schnellAendern(kat, status, delta) {
 const ctx = {
   daten: () => zustand.daten,
   oeffneGruppe: (key) => oeffneGruppe(key),
+  nachUebergabe: (name, daten) => {
+    bearbeiter = name;
+    speichereBearbeiter(bearbeiter);
+    setzeBearbeiter(bearbeiter);
+    aktualisiert(daten);
+  },
   einsatzLeiste: () => einsatzLeiste(zustand.daten),
   aktualisiert, neuLaden, weiterGefuehrt, geschwister, oeffneKategorie,
   bindeErfassungsart: () => {},
@@ -354,7 +373,7 @@ async function navigieren() {
     if (teile[0] === "einsatz" && /^\d+$/.test(teile[1] || "")) {
       zustand.einsatzId = Number(teile[1]);
       zustand.ansicht = { ressourcen: "ressourcen", abschnitte: "abschnitte", fahrzeuge: "fahrzeuge",
-        abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub" }[teile[2]] || "hub";
+        abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub", etb: "etb" }[teile[2]] || "hub";
       setzeEinsatz(zustand.einsatzId);
       if (zustand.ansicht === "abschnitte") {
         zustand.daten = await api.uebersicht();
@@ -389,7 +408,11 @@ document.getElementById("inhalt").addEventListener("click", async (e) => {
   const aktion = e.target.closest("[data-aktion]");
   if (aktion) {
     if (aktion.dataset.aktion === "protokoll") return oeffneProtokoll(zustand.daten);
-    if (aktion.dataset.aktion === "bearbeiter") return einsatzBearbeiterDialog();
+    if (aktion.dataset.aktion === "bearbeiter") {
+      return zustand.daten.einsatz.bearbeiter ? uebergabeDialog(ctx, { nurName: () => einsatzBearbeiterDialog() }) : einsatzBearbeiterDialog();
+    }
+    if (aktion.dataset.aktion === "etb-neu") return etbDialog(ctx);
+    if (aktion.dataset.aktion === "lagemeldung") return oeffneLagemeldung(ctx);
     if (aktion.dataset.aktion === "lagebericht") return oeffneLagebericht(ctx);
     if (aktion.dataset.aktion === "beenden") return oeffneBeenden();
   }
@@ -420,7 +443,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "5.2";
+const APP_VERSION = "6";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",

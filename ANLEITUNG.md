@@ -1,4 +1,22 @@
-# FIRECOMMAND auf dem iPad – offline (Version 5.2)
+# FIRECOMMAND auf dem iPad – offline (Version 6)
+
+## Neu in Version 6
+
+* **Einsatztagebuch (ETB):** neue Kachel auf der Einsatzseite und Knopf **„+ ETB“** in der Einsatzleiste.
+  Jeder Eintrag: laufende Nummer, Uhrzeit (automatisch, bei Nachträgen anpassbar – die echte Eintragszeit bleibt sichtbar),
+  Art (Meldung, Befehl / Auftrag, Lage, Entscheidung, Information), Von / An mit Schnellauswahl, Weg (Funk, Telefon,
+  persönlich, Mail) und Text. **Einträge sind nach dem Speichern unveränderlich**; Korrektur nur über **„Berichtigen“**
+  (neuer Eintrag, der alte bleibt lesbar und wird markiert). Beim Beenden wird das ETB mit Name und Uhrzeit abgeschlossen.
+* **Automatische Einträge:** Einsatz eröffnet, Bearbeiter/Übergabe, Abschnitt gebildet/aufgelöst, Führungskraft geändert,
+  Stelle informiert, Lagebericht erzeugt, Einsatz beendet.
+* **Wer wurde informiert?** Meldeliste mit Rufbereitschaft AB, AS, WS, Betroffener Betrieb, Nachbarbetriebe
+  (je Einsatz ergänzbar). „Informiert“ speichert Uhrzeit, durch wen und Notiz – und schreibt einen ETB-Eintrag.
+* **Lagemeldung:** Knopf in der Einsatzleiste. Fertiger Text aus den erfassten Daten plus Lage, Maßnahmen, Nachforderungen.
+  Kopieren, Teilen oder als ETB-Eintrag (Art „Lage“) übernehmen.
+* **Übergabe:** Knopf „Bearbeiter“ öffnet die Übergabe mit Checkliste (nicht informierte Stellen, letzte Lagemeldung,
+  offene Punkte). Die Übergabe wird ins ETB geschrieben.
+* **Lagebericht:** neuer Teil 3 „Einsatztagebuch“ (Meldeliste + alle Einträge). Das Lagebild folgt später als Teil 4.
+* **Updates** lädt Claude jetzt direkt auf GitHub hoch – kein Hand-Upload mehr nötig.
 
 ## Neu in Version 5.2
 

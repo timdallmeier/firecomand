@@ -2,8 +2,8 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6 } from "./migration.js";
-import { ABSCHNITTSARTEN, EINSATZARTEN, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7 } from "./migration.js";
+import { ABSCHNITTSARTEN, EINSATZARTEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
@@ -123,6 +123,8 @@ function einsatzPruefen(e, stamm) {
   }
   stand.naechste_position_id = Math.max(maxPos + 1, Number.isInteger(e.stand?.naechste_position_id) ? e.stand.naechste_position_id : 1);
   stand.board = boardPruefen(e.stand?.board, e.nummer);
+  stand.etb = etbPruefen(e.stand?.etb, e.nummer);
+  stand.meldestellen = meldestellenPruefen(e.stand?.meldestellen, e.nummer, stand.etb);
   return {
     id: e.id, nummer: String(e.nummer || e.id), art: e.art, stichwort: e.stichwort, ort: e.ort, bemerkung: e.bemerkung || "",
     beginn: e.beginn, ende: typeof e.ende === "string" ? e.ende : null, status: e.status,
@@ -131,6 +133,47 @@ function einsatzPruefen(e, stamm) {
     startbestand: e.startbestand === "standarddaten" ? "standarddaten" : "leer",
     stand, letzte_aenderung: typeof e.letzte_aenderung === "string" ? e.letzte_aenderung : e.beginn,
   };
+}
+
+const istZeit = (v) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
+
+function etbPruefen(q, nr) {
+  const t = leeresEtb();
+  if (!q) return t;
+  const fehler = () => ablehnen(`Einsatz ${nr}: Einsatztagebuch ist fehlerhaft.`);
+  if (!Array.isArray(q.eintraege)) fehler();
+  let max = 0;
+  for (const x of q.eintraege) {
+    if (!Number.isInteger(x?.nr) || x.nr <= max || !istZeit(x.zeit) || !istZeit(x.erfasst_am) || !ETB_ARTEN.some((a) => a.key === x.art)
+      || !istText(x.von ?? "", 80) || !istText(x.an ?? "", 80) || !istText(x.text, 2000) || !x.text.trim()
+      || (x.weg !== null && x.weg !== undefined && !ETB_WEGE.some((w) => w.key === x.weg))) fehler();
+    max = x.nr;
+    t.eintraege.push({ nr: x.nr, zeit: x.zeit, erfasst_am: x.erfasst_am, art: x.art, von: x.von || "", an: x.an || "", weg: x.weg ?? null,
+      text: x.text, benutzer: typeof x.benutzer === "string" ? x.benutzer.slice(0, 60) : null, automatisch: !!x.automatisch,
+      berichtigt_nr: Number.isInteger(x.berichtigt_nr) ? x.berichtigt_nr : null, berichtigt_durch: Number.isInteger(x.berichtigt_durch) ? x.berichtigt_durch : null });
+  }
+  t.naechste_nr = Math.max(max + 1, Number.isInteger(q.naechste_nr) ? q.naechste_nr : 1);
+  if (q.abgeschlossen) {
+    if (!istZeit(q.abgeschlossen.zeit) || !istText(q.abgeschlossen.von ?? "", 60)) fehler();
+    t.abgeschlossen = { zeit: q.abgeschlossen.zeit, von: q.abgeschlossen.von || null };
+  }
+  return t;
+}
+
+function meldestellenPruefen(q, nr, etb) {
+  if (!q) return { liste: [], naechste_id: 1 };
+  const fehler = () => ablehnen(`Einsatz ${nr}: Meldeliste ist fehlerhaft.`);
+  if (!Array.isArray(q.liste)) fehler();
+  let max = 0;
+  const liste = q.liste.map((m) => {
+    if (!Number.isInteger(m?.id) || !istText(m.name, 60) || !m.name.trim() || !Array.isArray(m.kontakte)) fehler();
+    max = Math.max(max, m.id);
+    return { id: m.id, name: m.name, kontakte: m.kontakte.map((k) => {
+      if (!istZeit(k?.zeit) || !istText(k.durch ?? "", 60) || !istText(k.notiz ?? "", 300)) fehler();
+      return { zeit: k.zeit, durch: k.durch || "", notiz: k.notiz || "", etb_nr: Number.isInteger(k.etb_nr) && etb.eintraege.some((x) => x.nr === k.etb_nr) ? k.etb_nr : null };
+    }) };
+  });
+  return { liste, naechste_id: Math.max(max + 1, Number.isInteger(q.naechste_id) ? q.naechste_id : 1) };
 }
 
 const protokollEintrag = (e) => ({
@@ -146,13 +189,14 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
     if (d.schema <= 3) protokollRoh.push(...migriereV3zuV4(d.stamm, d.einsaetze));
     if (d.schema <= 4) protokollRoh.push(...migriereV4zuV5(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
+    if (d.schema <= 5) protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }

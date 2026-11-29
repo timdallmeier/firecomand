@@ -12,14 +12,15 @@
 
 import {
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
-  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, felder,
+  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
   leererEinsatzstand,
 } from "./struktur.js";
 
 export const MAX_MENGE = 1000000;
 const MAX_TEXT = { bearbeiter: 60, funkrufname: 40, bezeichnung: 60, standort: 120, bemerkungen: 1000, stichwort: 80, ort: 120, bemerkung: 500,
-  name: 60, text: 300, label: 60, groesse: 60, fuehrungskraft: 60 };
+  name: 60, text: 300, label: 60, groesse: 60, fuehrungskraft: 60,
+  etb_text: 2000, etb_partner: 80, meldestelle: 60, durch: 60, notiz: 300, offene_punkte: 1000 };
 
 export class FachFehler extends Error { constructor(m) { super(m); this.status = 400; } }
 export class NichtGefunden extends Error { constructor(m) { super(m); this.status = 404; } }
@@ -37,7 +38,8 @@ function ganzzahl(wert, feld = "Menge") {
 }
 
 const FELDNAME = { bearbeiter: "Name", funkrufname: "Funkrufname", bezeichnung: "Bezeichnung", standort: "Standort", bemerkungen: "Bemerkungen", stichwort: "Einsatzstichwort",
-  ort: "Einsatzort / Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe", fuehrungskraft: "Führungskraft" };
+  ort: "Einsatzort / Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe", fuehrungskraft: "Führungskraft",
+  etb_text: "Text", etb_partner: "Von / An", meldestelle: "Stelle", durch: "Durch", notiz: "Notiz", offene_punkte: "Offene Punkte" };
 
 function text(wert, feld, pflicht = false) {
   if (wert === null || wert === undefined) wert = "";
@@ -118,6 +120,7 @@ export function einsatzAnlegen(stamm, daten, benutzer, optionen = {}) {
   const eintraege = [eintrag(einsatz, "einsatz", "einsatz", "einsatz", "angelegt", null,
     { nummer: einsatz.nummer, art: art.name, stichwort, ort, bemerkung }, benutzer)];
   if (optionen.standarddaten) eintraege.push(...standarddatenAnwenden(stamm, einsatz, benutzer));
+  etbAnhaengen(einsatz, { art: "information", text: `Einsatz eröffnet: ${einsatz.nummer} · ${art.name} · ${stichwort} · ${ort}.`, zeit: beginn }, benutzer, true);
   stamm.naechste_einsatz_id += 1;
   stamm.einsatz_zaehler[jahr] = lfd;
   return { einsatz, eintraege: abschluss(einsatz, eintraege) };
@@ -154,7 +157,115 @@ export function einsatzBearbeiterSetzen(einsatz, name, benutzer) {
   const alt = einsatz.bearbeiter || null;
   if (alt === neu) return [];
   einsatz.bearbeiter = neu;
+  etbAnhaengen(einsatz, { art: "information", text: alt ? `Bearbeiter gewechselt: ${alt} → ${neu}.` : `Einsatz wird bearbeitet von ${neu}.` }, neu, true);
   return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", alt ? "geaendert" : "erfasst", alt, neu, benutzerName(neu))]);
+}
+
+/**
+ * Übergabe an einen neuen Bearbeiter. Hält im ETB fest: von wem an wen, welche Stellen noch nicht
+ * informiert sind, wann die letzte Lagemeldung war und welche Punkte offen sind.
+ */
+export function einsatzUebergeben(einsatz, { name, offene_punkte }, benutzer) {
+  offen(einsatz);
+  const neu = text(name, "bearbeiter", true);
+  const alt = einsatz.bearbeiter || benutzerName(benutzer);
+  if (alt === neu) throw new FachFehler("Bitte den Namen der übernehmenden Person eintragen.");
+  const punkte = text(offene_punkte ?? "", "offene_punkte");
+  const t = etbVon(einsatz);
+  const offenStellen = meldeVon(einsatz).liste.filter((m) => !m.kontakte.length).map((m) => m.name);
+  const letzteLage = [...t.eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
+  einsatz.bearbeiter = neu;
+  etbAnhaengen(einsatz, { art: "information", von: alt || "", an: neu, text: [
+    `Übergabe von ${alt || "—"} an ${neu}.`,
+    `Noch nicht informiert: ${offenStellen.length ? offenStellen.join(", ") : "keine"}.`,
+    `Letzte Lagemeldung: ${letzteLage ? `Nr. ${letzteLage.nr} um ${uhrzeit(letzteLage.zeit)} Uhr` : "keine"}.`,
+    `Offene Punkte: ${punkte.replace(/[.\s]+$/, "") || "keine angegeben"}.`].join(" ") }, neu, true);
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "uebergeben", alt, neu, neu)]);
+}
+
+// ---- Einsatztagebuch (ETB) ----------------------------------------------------
+const etbVon = (e) => (e.stand.etb ||= leeresEtb());
+const meldeVon = (e) => (e.stand.meldestellen ||= { liste: [], naechste_id: 1 });
+const uhrzeit = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+
+function zeitpunktPruefen(einsatz, wert) {
+  if (wert === undefined || wert === null || wert === "") return null;
+  const t = Date.parse(wert);
+  if (Number.isNaN(t)) throw new FachFehler("Ungültige Uhrzeit.");
+  if (t > Date.now() + 2 * 60000) throw new FachFehler("Die Uhrzeit liegt in der Zukunft.");
+  if (t < Date.parse(einsatz.beginn) - 60 * 60000) throw new FachFehler("Die Uhrzeit liegt mehr als eine Stunde vor Beginn des Einsatzes.");
+  return new Date(t).toISOString().replace(/\.\d{3}Z$/, "+00:00");
+}
+
+// Hängt einen Eintrag an. Einträge werden danach nie verändert (nur „berichtigt_durch“ wird gesetzt).
+function etbAnhaengen(einsatz, f, benutzer, automatisch = false) {
+  const t = etbVon(einsatz);
+  if (t.abgeschlossen) throw new FachFehler("Das Einsatztagebuch ist abgeschlossen.");
+  const erfasst = jetzt();
+  const x = { nr: t.naechste_nr++, zeit: f.zeit || erfasst, erfasst_am: erfasst, art: f.art, von: f.von || "", an: f.an || "",
+    weg: f.weg ?? null, text: f.text, benutzer: benutzerName(benutzer), automatisch: !!automatisch,
+    berichtigt_nr: f.berichtigt_nr ?? null, berichtigt_durch: null };
+  t.eintraege.push(x);
+  return x;
+}
+const kurzText = (t) => (t.length > 140 ? `${t.slice(0, 139)}…` : t);
+
+/** Neuer ETB-Eintrag (auch Berichtigung eines früheren Eintrags über berichtigt_nr). */
+export function etbEintragen(einsatz, d, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  if (!d || typeof d !== "object") throw new FachFehler("Ungültiger Eintrag.");
+  if (!ETB_ARTEN.some((a) => a.key === d.art)) throw new FachFehler("Bitte die Art des Eintrags wählen.");
+  const weg = d.weg === undefined || d.weg === null || d.weg === "" ? null : d.weg;
+  if (weg !== null && !ETB_WEGE.some((w) => w.key === weg)) throw new FachFehler("Ungültiger Übermittlungsweg.");
+  const von = text(d.von ?? "", "etb_partner");
+  const an = text(d.an ?? "", "etb_partner");
+  const txt = text(d.text, "etb_text", true);
+  const zeit = zeitpunktPruefen(einsatz, d.zeit);
+  let alt = null;
+  if (d.berichtigt_nr !== undefined && d.berichtigt_nr !== null) {
+    alt = etbVon(einsatz).eintraege.find((x) => x.nr === d.berichtigt_nr);
+    if (!alt) throw new NichtGefunden("Der zu berichtigende Eintrag existiert nicht.");
+    if (alt.berichtigt_durch) throw new FachFehler(`Eintrag Nr. ${alt.nr} wurde bereits durch Nr. ${alt.berichtigt_durch} berichtigt.`);
+  }
+  const x = etbAnhaengen(einsatz, { art: d.art, von, an, weg, text: txt, zeit, berichtigt_nr: alt?.nr ?? null }, benutzer);
+  if (alt) alt.berichtigt_durch = x.nr;
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "etb", `etb:Nr. ${x.nr}`, alt ? "etb_berichtigt" : "etb_eintrag",
+    alt ? `Nr. ${alt.nr}` : null, kurzText(txt), benutzer)]);
+}
+
+// ---- Meldeliste („Wer wurde informiert?“) ------------------------------------
+export function meldestelleAnlegen(einsatz, name, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const n = text(name, "meldestelle", true);
+  const m = meldeVon(einsatz);
+  if (m.liste.some((x) => x.name.toLowerCase() === n.toLowerCase())) throw new FachFehler(`„${n}“ steht bereits auf der Liste.`);
+  if (m.liste.length >= 40) throw new FachFehler("Höchstens 40 Stellen.");
+  m.liste.push({ id: m.naechste_id++, name: n, kontakte: [] });
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "meldeliste", `meldestelle:${n}`, "angelegt", null, n, benutzer)]);
+}
+
+export function meldestelleInformiert(einsatz, id, d = {}, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const m = meldeVon(einsatz).liste.find((x) => x.id === id);
+  if (!m) throw new NichtGefunden("Diese Stelle steht nicht auf der Liste.");
+  const durch = text(d.durch ?? "", "durch");
+  const notiz = text(d.notiz ?? "", "notiz");
+  const zeit = zeitpunktPruefen(einsatz, d.zeit);
+  const erneut = m.kontakte.length > 0;
+  const x = etbAnhaengen(einsatz, { art: "information", an: m.name, zeit,
+    text: `${m.name} ${erneut ? "erneut " : ""}informiert${durch ? ` (durch ${durch})` : ""}${notiz ? `: ${notiz}` : "."}` }, benutzer, true);
+  m.kontakte.push({ zeit: x.zeit, durch, notiz, etb_nr: x.nr });
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "meldeliste", `meldestelle:${m.name}`, "informiert", null, x.zeit, benutzer)]);
+}
+
+/** Lagebericht erzeugt: im laufenden Einsatz auch im ETB vermerken. */
+export function lageberichtVermerken(einsatz, benutzer) {
+  benutzer = benutzerName(benutzer);
+  if (einsatz.status === "laufend") etbAnhaengen(einsatz, { art: "information", text: "Lagebericht erzeugt." }, benutzer, true);
+  return [eintrag(einsatz, "einsatz", "einsatz", "lagebericht", "lagebericht", null, null, benutzer)];
 }
 
 export function einsatzBeenden(stamm, einsatz, benutzer) {
@@ -165,8 +276,11 @@ export function einsatzBeenden(stamm, einsatz, benutzer) {
   for (const o of stamm.objekte) {
     if (o.aktiv && !einsatz.stand.objekt_status[o.id]) einsatzwertSetzen(einsatz, o, {});
   }
+  const ende = jetzt();
+  etbAnhaengen(einsatz, { art: "information", text: "Einsatz beendet. Einsatztagebuch abgeschlossen.", zeit: ende }, benutzer, true);
+  etbVon(einsatz).abgeschlossen = { zeit: ende, von: benutzer || einsatz.bearbeiter || null };
   einsatz.status = "beendet";
-  einsatz.ende = jetzt();
+  einsatz.ende = ende;
   einsatz.beendet_von = benutzer;
   return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "einsatz", "beendet", "laufend", "beendet", benutzer)]);
 }
@@ -270,7 +384,10 @@ export function uebersicht(stamm, einsatz) {
     letzte_aktualisierung: einsatz.letzte_aenderung,
     letzte_sicherung: stamm.letzte_sicherung,
     standarddatensatz_vorhanden: !!stamm.standarddatensatz,
-    abschnitte: { anzahl: brd.abschnitte.length, zugeordnet: Object.keys(brd.zuordnung).length },
+    abschnitte: { anzahl: brd.abschnitte.length, zugeordnet: Object.keys(brd.zuordnung).length,
+      liste: brd.abschnitte.map((a) => ({ name: a.name, art: a.art, fuehrungskraft: a.fuehrungskraft || "" })) },
+    etb: structuredClone(etbVon(einsatz)),
+    meldestellen: structuredClone(meldeVon(einsatz).liste),
     erfassung: {
       gruppen_gesamt: alle.length,
       gruppen_vollstaendig: alle.filter((g) => g.erfassungsstand === "vollstaendig").length,
@@ -740,6 +857,7 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
       const fuehrungskraft = text(a.fuehrungskraft ?? "", "fuehrungskraft");
       const e = { id: neueId(), art: art.key, name, fuehrungskraft, x: koordinate(a.x), y: koordinate(a.y) };
       brd.abschnitte.push(e);
+      etbAnhaengen(einsatz, { art: "information", text: `${art.name} gebildet: ${name}${fuehrungskraft ? `, Führungskraft: ${fuehrungskraft}` : ""}.` }, benutzer, true);
       return log(`abschnitt:${name}`, "angelegt", null, { art: art.name, name, ...(fuehrungskraft ? { fuehrungskraft } : {}) });
     }
     case "abschnitt_aendern": {
@@ -755,6 +873,7 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
       if (art.key !== e.art) { alt.art = ABSCHNITTSARTEN.find((x) => x.key === e.art)?.name; neu.art = art.name; }
       if (fk !== fkAlt) { alt.fuehrungskraft = fkAlt || null; neu.fuehrungskraft = fk || null; }
       const ziel = `abschnitt:${e.name}`;
+      if (fk !== fkAlt) etbAnhaengen(einsatz, { art: "information", text: `${name}: Führungskraft ${fk ? `jetzt ${fk}` : "ausgetragen"}${fkAlt ? ` (bisher ${fkAlt})` : ""}.` }, benutzer, true);
       e.name = name;
       e.art = art.key;
       e.fuehrungskraft = fk;
@@ -782,6 +901,7 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
           }
         }
         eintraege.push(boardEintrag(einsatz, `abschnitt:${e.name}`, "geloescht", { name: e.name }, null, benutzer));
+        etbAnhaengen(einsatz, { art: "information", text: `${ABSCHNITTSARTEN.find((x) => x.key === e.art)?.name || "Abschnitt"} aufgelöst: ${e.name}.` }, benutzer, true);
       } else if (a.art === "text") eintraege.push(boardEintrag(einsatz, "text", "geloescht", e.text, null, benutzer));
       else eintraege.push(boardEintrag(einsatz, "linie", "geloescht", null, null, benutzer));
       return abschluss(einsatz, eintraege);

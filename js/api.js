@@ -68,6 +68,11 @@ export const api = {
   })),
   einsatzBearbeiter: (name) => imEinsatz((stamm, e) => svc.einsatzBearbeiterSetzen(e, name, bearbeiter)),
   einsatzBeenden: () => imEinsatz((stamm, e) => svc.einsatzBeenden(stamm, e, bearbeiter)),
+  einsatzUebergeben: (daten) => imEinsatz((stamm, e) => svc.einsatzUebergeben(e, daten, bearbeiter)),
+  // ---- Einsatztagebuch und Meldeliste ----
+  etbEintragen: (daten) => imEinsatz((stamm, e) => svc.etbEintragen(e, daten, bearbeiter)),
+  meldestelleAnlegen: (name) => imEinsatz((stamm, e) => svc.meldestelleAnlegen(e, name, bearbeiter)),
+  meldestelleInformiert: (id, daten) => imEinsatz((stamm, e) => svc.meldestelleInformiert(e, id, daten, bearbeiter)),
   // Löscht den Einsatz mit allen zugehörigen Daten (Stand, Whiteboard, Zuordnungen, Protokoll)
   einsatzLoeschen: (id) => ausfuehren(async () => {
     const { einsatz } = await speicher.lesen(id);
@@ -134,8 +139,7 @@ export const api = {
     };
   }),
   lageberichtProtokollieren: () => ausfuehren(() => speicher.schreiben(einsatzId, ({ einsatz }) => ({
-    eintraege: [{ einsatz_id: einsatz.id, zeitpunkt: svc.jetzt(), bereich: "einsatz", kategorie_key: "einsatz",
-      ziel: "lagebericht", aktion: "lagebericht", alter_wert: null, neuer_wert: null, benutzer: bearbeiter, quelle: "manuell" }],
+    eintraege: svc.lageberichtVermerken(einsatz, bearbeiter),
   }))),
 
   // ---- Sicherung (alle Einsätze) ----
