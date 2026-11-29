@@ -1,4 +1,16 @@
-# FIRECOMMAND auf dem iPad – offline (Version 4)
+# FIRECOMMAND auf dem iPad – offline (Version 5)
+
+## Neu in Version 5
+
+* **Einsatzabschnitte:** Die taktischen Zeichen sind entfernt. Neue Abschnittsarten **Einsatzleitung** und **Einsatzzentrale**
+  (dazu wie bisher Einsatzabschnitt, Untereinsatzabschnitt, Bereitstellungsraum, Sonstiger Bereich).
+* **Führungskraft:** Jeder Abschnitt hat ein Textfeld „Führungskraft“ (beim Anlegen und über „Bearbeiten“). Der Name steht
+  auf dem Whiteboard, im Lagebericht und jede Änderung im Protokoll.
+* **Lagebericht:** Teil 1 „Kräfte und Einsatzmittel“ und Teil 2 „Einsatzabschnitte“ beginnen jeweils auf einer eigenen
+  DIN-A4-Seite. Das Änderungsprotokoll steht nicht mehr im Lagebericht (weiter in der App unter „Protokoll“).
+  Teil 3 „Lagebild“ folgt, sobald das Lagebild umgesetzt ist.
+* **Fußzeile:** „© 2026 Tim Dallmeier · FIRECOMMAND · Rechtliches“ – Antippen öffnet Urheberrecht, Datenschutz und Haftungshinweis.
+* Beim Update werden bereits gesetzte taktische Zeichen entfernt und im Protokoll als „bei Umstellung entfernt“ vermerkt.
 
 ## Neu in Version 4
 
