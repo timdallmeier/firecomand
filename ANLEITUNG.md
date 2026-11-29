@@ -1,4 +1,15 @@
-# FIRECOMMAND auf dem iPad – offline (Version 5)
+# FIRECOMMAND auf dem iPad – offline (Version 5.2)
+
+## Neu in Version 5.2
+
+* **Organigramm:** Verbindungen zwischen Abschnitten verlaufen standardmäßig **rechtwinklig**. Der zuerst angetippte
+  Abschnitt ist der übergeordnete (oben). Mehrere untergeordnete Abschnitte teilen sich eine gemeinsame waagerechte
+  Linie (Verzweigung „Linie an Linie“, mit Punkt markiert). Umschalten über „Rechtwinklig / Gerade“ in der Werkzeugleiste
+  oder bei einer ausgewählten Linie über „Bearbeiten“.
+* **Anordnen:** richtet alle Abschnitte als Organigramm aus (Linienart „Führung“ bestimmt die Ebenen,
+  Einsatzleitung und Einsatzzentrale oben). Danach bleibt alles frei verschiebbar.
+* **Lagebericht:** Teil 2 „Einsatzabschnitte“ zeigt ein Abbild des Organigramms, darunter die Tabelle.
+* Updates kommen zuverlässiger an: jede Datei wird beim Update frisch geladen; die App prüft auch beim Zurückkehren aus dem Hintergrund.
 
 ## Neu in Version 5
 
