@@ -2,9 +2,9 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5 } from "./migration.js";
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6 } from "./migration.js";
 import { ABSCHNITTSARTEN, EINSATZARTEN, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
-  SYMBOLE, felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
+  felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
 export const DATEITYP = "FIRECOMMAND-Sicherung";
@@ -54,18 +54,14 @@ function boardPruefen(q, nr) {
   let maxId = 0;
   const id = (v) => { if (!Number.isInteger(v)) fehler(); maxId = Math.max(maxId, v); return v; };
   for (const a of q.abschnitte || []) {
-    if (!ABSCHNITTSARTEN.some((x) => x.key === a.art) || !istText(a.name, 60) || !istKoord(a.x) || !istKoord(a.y)) fehler();
-    b.abschnitte.push({ id: id(a.id), art: a.art, name: a.name, x: a.x, y: a.y });
+    if (!ABSCHNITTSARTEN.some((x) => x.key === a.art) || !istText(a.name, 60) || !istText(a.fuehrungskraft ?? "", 60) || !istKoord(a.x) || !istKoord(a.y)) fehler();
+    b.abschnitte.push({ id: id(a.id), art: a.art, name: a.name, fuehrungskraft: a.fuehrungskraft || "", x: a.x, y: a.y });
   }
   for (const t of q.texte || []) {
     if (!istText(t.text, 300) || !istKoord(t.x) || !istKoord(t.y)) fehler();
     b.texte.push({ id: id(t.id), text: t.text, x: t.x, y: t.y });
   }
-  for (const s of q.symbole || []) {
-    if (!SYMBOLE.some((x) => x.key === s.symbol) || !istText(s.label ?? "", 60) || !istKoord(s.x) || !istKoord(s.y)) fehler();
-    b.symbole.push({ id: id(s.id), symbol: s.symbol, label: s.label || "", x: s.x, y: s.y });
-  }
-  const existiert = (p) => p && b[{ abschnitt: "abschnitte", text: "texte", symbol: "symbole" }[p.art]]?.some((x) => x.id === p.id);
+  const existiert = (p) => p && b[{ abschnitt: "abschnitte", text: "texte" }[p.art]]?.some((x) => x.id === p.id);
   for (const l of q.linien || []) {
     if (!LINIENSTILE.some((x) => x.key === l.stil) || !LINIENFARBEN.some((x) => x.key === l.farbe)) fehler();
     if (l.art === "verbindung") {
@@ -148,12 +144,13 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4].includes(d.schema)) {
+  if ([2, 3, 4, 5].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
     if (d.schema <= 3) protokollRoh.push(...migriereV3zuV4(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV4zuV5(d.stamm, d.einsaetze));
+    if (d.schema <= 4) protokollRoh.push(...migriereV4zuV5(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }

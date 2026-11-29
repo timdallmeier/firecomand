@@ -7,7 +7,7 @@
 // Jede Schreiboperation liest Stammdaten und Einsatz, ändert sie und schreibt
 // beides samt Protokolleinträgen in EINER Transaktion.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5 } from "./migration.js";
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6 } from "./migration.js";
 import { SCHEMA_VERSION, leereStammdaten } from "./struktur.js";
 
 const DB_NAME = "firecommand";
@@ -56,6 +56,7 @@ function schemaAktualisieren(db) {
           if ((stamm.schema || 2) < 3) eintraege.push(...migriereV2zuV3(stamm, einsaetze));
           if (stamm.schema < 4) eintraege.push(...migriereV3zuV4(stamm, einsaetze));
           if (stamm.schema < 5) eintraege.push(...migriereV4zuV5(stamm, einsaetze));
+          if (stamm.schema < 6) eintraege.push(...migriereV5zuV6(stamm, einsaetze));
           tx.objectStore("stamm").put(stamm, "stamm");
           for (const x of einsaetze) tx.objectStore("einsaetze").put(x);
           for (const x of eintraege) tx.objectStore("protokoll").add(x);

@@ -12,14 +12,14 @@
 
 import {
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
-  LINIENFARBEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, SYMBOLE, felder,
+  LINIENFARBEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
   leererEinsatzstand,
 } from "./struktur.js";
 
 export const MAX_MENGE = 1000000;
 const MAX_TEXT = { bearbeiter: 60, funkrufname: 40, bezeichnung: 60, standort: 120, bemerkungen: 1000, stichwort: 80, ort: 120, bemerkung: 500,
-  name: 60, text: 300, label: 60, groesse: 60 };
+  name: 60, text: 300, label: 60, groesse: 60, fuehrungskraft: 60 };
 
 export class FachFehler extends Error { constructor(m) { super(m); this.status = 400; } }
 export class NichtGefunden extends Error { constructor(m) { super(m); this.status = 404; } }
@@ -37,7 +37,7 @@ function ganzzahl(wert, feld = "Menge") {
 }
 
 const FELDNAME = { bearbeiter: "Name", funkrufname: "Funkrufname", bezeichnung: "Bezeichnung", standort: "Standort", bemerkungen: "Bemerkungen", stichwort: "Einsatzstichwort",
-  ort: "Einsatzort / Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe" };
+  ort: "Einsatzort / Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe", fuehrungskraft: "Führungskraft" };
 
 function text(wert, feld, pflicht = false) {
   if (wert === null || wert === undefined) wert = "";
@@ -695,7 +695,7 @@ export function positionenLesen(einsatz, katKey) {
 }
 
 // ---- Einsatzabschnitte (Whiteboard) --------------------------------------
-const ELEMENTARTEN = { abschnitt: "abschnitte", text: "texte", symbol: "symbole", linie: "linien" };
+const ELEMENTARTEN = { abschnitt: "abschnitte", text: "texte", linie: "linien" };
 
 function element(brd, art, id) {
   const liste = brd[ELEMENTARTEN[art]];
@@ -737,20 +737,28 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
       const art = ABSCHNITTSARTEN.find((x) => x.key === a.art);
       if (!art) throw new FachFehler("Bitte eine Abschnittsart wählen.");
       const name = text(a.name, "name", true);
-      const e = { id: neueId(), art: art.key, name, x: koordinate(a.x), y: koordinate(a.y) };
+      const fuehrungskraft = text(a.fuehrungskraft ?? "", "fuehrungskraft");
+      const e = { id: neueId(), art: art.key, name, fuehrungskraft, x: koordinate(a.x), y: koordinate(a.y) };
       brd.abschnitte.push(e);
-      return log(`abschnitt:${name}`, "angelegt", null, { art: art.name, name });
+      return log(`abschnitt:${name}`, "angelegt", null, { art: art.name, name, ...(fuehrungskraft ? { fuehrungskraft } : {}) });
     }
     case "abschnitt_aendern": {
       const e = element(brd, "abschnitt", a.id);
       const name = text(a.name, "name", true);
       const art = a.art !== undefined ? ABSCHNITTSARTEN.find((x) => x.key === a.art) : ABSCHNITTSARTEN.find((x) => x.key === e.art);
       if (!art) throw new FachFehler("Ungültige Abschnittsart.");
-      if (name === e.name && art.key === e.art) return [];
-      const alt = { name: e.name };
+      const fk = a.fuehrungskraft !== undefined ? text(a.fuehrungskraft, "fuehrungskraft") : (e.fuehrungskraft || "");
+      const fkAlt = e.fuehrungskraft || "";
+      if (name === e.name && art.key === e.art && fk === fkAlt) return [];
+      const alt = {}, neu = {};
+      if (name !== e.name) { alt.name = e.name; neu.name = name; }
+      if (art.key !== e.art) { alt.art = ABSCHNITTSARTEN.find((x) => x.key === e.art)?.name; neu.art = art.name; }
+      if (fk !== fkAlt) { alt.fuehrungskraft = fkAlt || null; neu.fuehrungskraft = fk || null; }
+      const ziel = `abschnitt:${e.name}`;
       e.name = name;
       e.art = art.key;
-      return log(`abschnitt:${alt.name}`, "geaendert", alt, { name });
+      e.fuehrungskraft = fk;
+      return log(ziel, "geaendert", alt, neu);
     }
     case "verschieben": {
       const e = element(brd, a.art, a.id);
@@ -775,7 +783,6 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
         }
         eintraege.push(boardEintrag(einsatz, `abschnitt:${e.name}`, "geloescht", { name: e.name }, null, benutzer));
       } else if (a.art === "text") eintraege.push(boardEintrag(einsatz, "text", "geloescht", e.text, null, benutzer));
-      else if (a.art === "symbol") eintraege.push(boardEintrag(einsatz, `symbol:${SYMBOLE.find((s) => s.key === e.symbol)?.name}`, "geloescht", e.label || null, null, benutzer));
       else eintraege.push(boardEintrag(einsatz, "linie", "geloescht", null, null, benutzer));
       return abschluss(einsatz, eintraege);
     }
@@ -808,28 +815,13 @@ export function boardAktion(stamm, einsatz, a, benutzer) {
       e.text = t;
       return log("text", "geaendert", alt, t);
     }
-    case "symbol_neu": {
-      const s = SYMBOLE.find((x) => x.key === a.symbol);
-      if (!s) throw new FachFehler("Unbekanntes Symbol.");
-      const label = text(a.label, "label");
-      brd.symbole.push({ id: neueId(), symbol: s.key, label, x: koordinate(a.x), y: koordinate(a.y) });
-      return log(`symbol:${s.name}`, "angelegt", null, label || null);
-    }
-    case "symbol_aendern": {
-      const e = element(brd, "symbol", a.id);
-      const label = text(a.label, "label");
-      if (label === e.label) return [];
-      const alt = e.label;
-      e.label = label;
-      return log(`symbol:${SYMBOLE.find((s) => s.key === e.symbol)?.name}`, "geaendert", alt || null, label || null);
-    }
     case "linie_neu": {
       const stil = a.stil ?? "fuehrung";
       if (!LINIENSTILE.some((s) => s.key === stil)) throw new FachFehler("Ungültige Linienart.");
       const f = farbe(a.farbe);
       if (a.art === "verbindung") {
         const pruefen = (p) => {
-          if (!p || !["abschnitt", "text", "symbol"].includes(p.art)) throw new FachFehler("Ungültiger Verbindungspunkt.");
+          if (!p || !["abschnitt", "text"].includes(p.art)) throw new FachFehler("Ungültiger Verbindungspunkt.");
           element(brd, p.art, p.id);
           return { art: p.art, id: p.id };
         };

@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -142,6 +142,8 @@ export const EINSATZARTEN = [
 
 // Einsatzabschnitte: Auswahl beim Hinzufügen (Bezeichnung frei änderbar)
 export const ABSCHNITTSARTEN = [
+  { key: "el", name: "Einsatzleitung", kuerzel: "EL" },
+  { key: "ez", name: "Einsatzzentrale", kuerzel: "EZ" },
   { key: "ea", name: "Einsatzabschnitt", kuerzel: "EA" },
   { key: "uea", name: "Untereinsatzabschnitt", kuerzel: "UEA" },
   { key: "brr", name: "Bereitstellungsraum", kuerzel: "BR" },
@@ -182,7 +184,7 @@ export function leereStammdaten() {
 }
 
 export function leeresBoard() {
-  return { abschnitte: [], texte: [], symbole: [], linien: [], zuordnung: {}, naechste_id: 1, ansicht: null };
+  return { abschnitte: [], texte: [], linien: [], zuordnung: {}, naechste_id: 1, ansicht: null };
 }
 
 // Stand eines einzelnen Einsatzes. Startet leer – keine Bestände.
@@ -197,27 +199,6 @@ export function leererEinsatzstand() {
   };
 }
 
-// Taktische Symbole für das Whiteboard. Die Darstellung steht in js/symbole.js.
-// Eigene, einheitliche Bibliothek, angelehnt an die Grundformen taktischer
-// Zeichen – erweiterbar, nicht normgeprüft.
-export const SYMBOLE = [
-  { key: "fahrzeug", name: "Fahrzeug", gruppe: "Fahrzeuge" },
-  { key: "loeschfahrzeug", name: "Löschfahrzeug", gruppe: "Fahrzeuge" },
-  { key: "hubrettung", name: "Hubrettungsfahrzeug", gruppe: "Fahrzeuge" },
-  { key: "wechsellader", name: "Wechsellader / AB", gruppe: "Fahrzeuge" },
-  { key: "einsatzleitung", name: "Einsatzleitung", gruppe: "Führung" },
-  { key: "einsatzzentrale", name: "Einsatzzentrale", gruppe: "Führung" },
-  { key: "stab", name: "Stab", gruppe: "Führung" },
-  { key: "abschnittsleitung", name: "Abschnittsleitung", gruppe: "Führung" },
-  { key: "trupp", name: "Trupp", gruppe: "Einheiten" },
-  { key: "staffel", name: "Staffel", gruppe: "Einheiten" },
-  { key: "gruppe", name: "Gruppe", gruppe: "Einheiten" },
-  { key: "zug", name: "Zug", gruppe: "Einheiten" },
-  { key: "verband", name: "Verband", gruppe: "Einheiten" },
-  { key: "gefahr", name: "Gefahrenstelle", gruppe: "Sonstige" },
-  { key: "sammelplatz", name: "Sammelplatz", gruppe: "Sonstige" },
-  { key: "wasser", name: "Wasserentnahme", gruppe: "Sonstige" },
-];
 
 export const LINIENFARBEN = [
   { key: "weiss", name: "Weiß", wert: "#e8ebef" },

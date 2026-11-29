@@ -144,3 +144,37 @@ export function migriereV4zuV5(stamm, einsaetze) {
   stamm.schema = 5;
   return eintraege;
 }
+
+/**
+ * Schema 5 → 6: Taktische Zeichen auf dem Whiteboard entfallen. Jedes Zeichen (und jede Verbindungslinie daran)
+ * wird als „verworfen“ protokolliert. Abschnitte erhalten das Feld „Führungskraft“ (leer).
+ */
+const ZEICHEN_NAMEN = { fahrzeug: "Fahrzeug", loeschfahrzeug: "Löschfahrzeug", hubrettung: "Hubrettungsfahrzeug", wechsellader: "Wechsellader / AB",
+  einsatzleitung: "Einsatzleitung", einsatzzentrale: "Einsatzzentrale", stab: "Stab", abschnittsleitung: "Abschnittsleitung",
+  trupp: "Trupp", staffel: "Staffel", gruppe: "Gruppe", zug: "Zug", verband: "Verband", gefahr: "Gefahrenstelle",
+  sammelplatz: "Sammelplatz", wasser: "Wasserentnahme" };
+
+export function migriereV5zuV6(stamm, einsaetze) {
+  const eintraege = [];
+  const zeit = jetzt();
+  for (const e of einsaetze) {
+    const b = e.stand?.board;
+    if (!b) continue;
+    for (const sy of b.symbole || []) {
+      eintraege.push({ einsatz_id: e.id, zeitpunkt: zeit, bereich: "einsatzabschnitte", kategorie_key: "einsatzabschnitte",
+        ziel: "taktisches_zeichen", aktion: "verworfen", alter_wert: JSON.stringify({ zeichen: ZEICHEN_NAMEN[sy.symbol] || sy.symbol, ...(sy.label ? { beschriftung: sy.label } : {}) }),
+        neuer_wert: null, benutzer: null, quelle: "migration 6" });
+    }
+    const vorher = (b.linien || []).length;
+    b.linien = (b.linien || []).filter((l) => !(l.art === "verbindung" && [l.von, l.nach].some((x) => x?.art === "symbol")));
+    if (b.linien.length < vorher) {
+      eintraege.push({ einsatz_id: e.id, zeitpunkt: zeit, bereich: "einsatzabschnitte", kategorie_key: "einsatzabschnitte",
+        ziel: "linie", aktion: "verworfen", alter_wert: JSON.stringify({ verbindungen: `${vorher - b.linien.length} zu taktischen Zeichen` }),
+        neuer_wert: null, benutzer: null, quelle: "migration 6" });
+    }
+    delete b.symbole;
+    for (const a of b.abschnitte || []) if (typeof a.fuehrungskraft !== "string") a.fuehrungskraft = "";
+  }
+  stamm.schema = 6;
+  return eintraege;
+}
