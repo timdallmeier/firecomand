@@ -107,6 +107,34 @@ export class PdfDokument {
     this.seite.push(`${farbe(fuellung)} rg ${zahl(x)} ${zahl(this.h - y - h)} ${zahl(w)} ${zahl(h)} re f`);
   }
 
+  /** Linienzug durch mehrere Punkte [[x,y], …]; strich = [an, aus] für gestrichelte Linien. */
+  pfad(punkte, { staerke = 1, farbe: f = "#111111", strich = null } = {}) {
+    if (punkte.length < 2) return;
+    const d = punkte.map(([x, y], i) => `${zahl(x)} ${zahl(this.h - y)} ${i ? "l" : "m"}`).join(" ");
+    this.seite.push(`q ${farbe(f)} RG ${zahl(staerke)} w 1 J 1 j ${strich ? `[${strich.map(zahl).join(" ")}] 0 d` : ""} ${d} S Q`);
+  }
+
+  /** Rechteck mit abgerundeten Ecken, wahlweise gefüllt und/oder umrandet. */
+  rahmen(x, y, w, h, { fuellung = null, rand = null, staerke = 0.8, radius = 0 } = {}) {
+    const r = Math.min(radius, w / 2, h / 2);
+    const k = r * 0.5523;
+    const Y = (v) => zahl(this.h - v);
+    const X = zahl;
+    const d = r
+      ? `${X(x + r)} ${Y(y)} m ${X(x + w - r)} ${Y(y)} l ${X(x + w - r + k)} ${Y(y)} ${X(x + w)} ${Y(y + r - k)} ${X(x + w)} ${Y(y + r)} c `
+        + `${X(x + w)} ${Y(y + h - r)} l ${X(x + w)} ${Y(y + h - r + k)} ${X(x + w - r + k)} ${Y(y + h)} ${X(x + w - r)} ${Y(y + h)} c `
+        + `${X(x + r)} ${Y(y + h)} l ${X(x + r - k)} ${Y(y + h)} ${X(x)} ${Y(y + h - r + k)} ${X(x)} ${Y(y + h - r)} c `
+        + `${X(x)} ${Y(y + r)} l ${X(x)} ${Y(y + r - k)} ${X(x + r - k)} ${Y(y)} ${X(x + r)} ${Y(y)} c h`
+      : `${X(x)} ${Y(y + h)} ${X(w)} ${X(h)} re`;
+    const op = fuellung && rand ? "B" : fuellung ? "f" : "S";
+    this.seite.push(`q ${fuellung ? `${farbe(fuellung)} rg` : ""} ${rand ? `${farbe(rand)} RG ${zahl(staerke)} w` : ""} ${d} ${op} Q`);
+  }
+
+  /** Gefüllter Kreis. */
+  kreis(x, y, r, { fuellung = "#111111" } = {}) {
+    this.rahmen(x - r, y - r, 2 * r, 2 * r, { fuellung, radius: r });
+  }
+
   /** Erzeugt die PDF-Datei als Uint8Array. */
   erzeugen({ titel = "", autor = "" } = {}) {
     const objekte = [];

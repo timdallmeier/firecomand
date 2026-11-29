@@ -2,7 +2,8 @@
 // Enthält nur erfasste Werte – nichts wird ergänzt oder geschätzt.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, staerkeText } from "./daten/struktur.js";
+import { ABSCHNITTSARTEN, LINIENFARBEN, staerkeText } from "./daten/struktur.js";
+import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
 import { datumZeit, dauer, dialog, esc, toast } from "./ui.js";
 
@@ -122,6 +123,77 @@ class Bericht {
       this.pdf.text(RAND + this.innen, y, `Seite ${i} von ${n}`, { groesse: 7.5, farbe: FARBE.hell, ausrichtung: "rechts" });
     }
   }
+}
+
+// ---- Abbild der Einsatzabschnitte (wie auf dem Whiteboard, für den Druck hell) ---------
+const kurz = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+const druckFarbe = (k) => (k === "weiss" || !k ? "#1f2933" : LINIENFARBEN.find((f) => f.key === k)?.wert || "#1f2933");
+
+function organigrammZeichnen(r, bd) {
+  const pdf = r.pdf;
+  const brd = bd.board;
+  if (!brd.abschnitte.length && !brd.texte.length) return;
+  const { box } = geometrie(brd, bd.fahrzeuge);
+  const { wege, knoten } = verbindungsWege(brd, bd.fahrzeuge);
+  const pkt = [];
+  for (const a of brd.abschnitte) { const b = box("abschnitt", a); pkt.push([b.x, b.y], [b.x + b.w, b.y + b.h]); }
+  for (const t of brd.texte) { const b = box("text", t); pkt.push([b.x, b.y], [b.x + b.w, b.y + b.h]); }
+  for (const l of brd.linien) for (const p of (l.art === "frei" ? l.punkte : wege.get(l.id) || [])) pkt.push(p);
+  const minX = Math.min(...pkt.map((p) => p[0])) - 16;
+  const minY = Math.min(...pkt.map((p) => p[1])) - 16;
+  const bw = Math.max(...pkt.map((p) => p[0])) + 16 - minX;
+  const bh = Math.max(...pkt.map((p) => p[1])) + 16 - minY;
+  const verfuegbar = Math.max(200, r.unten - r.y - 40);
+  const s = Math.min(r.innen / bw, verfuegbar / bh, 0.75);
+  const ox = RAND + (r.innen - bw * s) / 2;
+  const oy = r.y;
+  const X = (x) => ox + (x - minX) * s;
+  const Y = (y) => oy + (y - minY) * s;
+
+  pdf.rahmen(RAND, oy, r.innen, bh * s, { fuellung: "#f7f8fa", rand: FARBE.linie, staerke: 0.5, radius: 4 });
+  // Linien
+  for (const l of brd.linien) {
+    const p = l.art === "frei" ? l.punkte : wege.get(l.id);
+    if (!p) continue;
+    pdf.pfad(p.map(([x, y]) => [X(x), Y(y)]), { staerke: Math.max(0.8, 3 * s), farbe: druckFarbe(l.farbe), strich: l.stil === "kommunikation" ? [9 * s, 7 * s] : null });
+  }
+  for (const [x, y] of knoten) pdf.kreis(X(x), Y(y), Math.max(1.6, 5.5 * s), { fuellung: "#1f2933" });
+  // Abschnitte
+  for (const a of brd.abschnitte) {
+    const b = box("abschnitt", a);
+    const x = X(b.x), y = Y(b.y), w = b.w * s, h = b.h * s;
+    const art = ABSCHNITTSARTEN.find((k) => k.key === a.art);
+    const fz = bd.fahrzeuge.filter((f) => f.abschnitt_id === a.id);
+    pdf.rahmen(x, y, w, h, { fuellung: "#ffffff", rand: "#8a939f", staerke: 0.8, radius: 10 * s });
+    pdf.rahmen(x + 0.6, y + 0.6, w - 1.2, (AB_KOPF - 8) * s, { fuellung: "#eef1f5", radius: 9 * s });
+    pdf.rechteck(x + 0.6, y + (AB_KOPF - 20) * s, w - 1.2, 12 * s, { fuellung: "#eef1f5" });
+    let nx = x + 14 * s;
+    if (art?.kuerzel) {
+      const kw = (art.kuerzel.length * 9 + 14) * s;
+      pdf.rahmen(x + 12 * s, y + 13 * s, kw, 22 * s, { rand: FARBE.akzent, staerke: Math.max(0.5, 1.6 * s), radius: 5 * s });
+      pdf.text(x + 12 * s + kw / 2, y + 24 * s - 6 * s, art.kuerzel, { groesse: 12 * s, fett: true, farbe: FARBE.akzent, ausrichtung: "mitte" });
+      nx = x + (32 + art.kuerzel.length * 9) * s;
+    }
+    pdf.text(nx, y + 24 * s - 8.5 * s, kurz(a.name, art?.kuerzel ? 20 : 24), { groesse: 17 * s, fett: true });
+    pdf.text(x + 14 * s, y + 47 * s - 6.5 * s, a.fuehrungskraft ? `Führungskraft: ${kurz(a.fuehrungskraft, 24)}` : "Führungskraft nicht eingetragen",
+      { groesse: 13 * s, farbe: a.fuehrungskraft ? FARBE.text : FARBE.hell });
+    const sm = { b4: 0, b3: 0, b1: 0 };
+    for (const f of fz) for (const k of ["b4", "b3", "b1"]) sm[k] += f.staerke?.[k] || 0;
+    pdf.text(x + w - 12 * s, y + (AB_KOPF - 18) * s - 5.75 * s, `${fz.length} Fzg · Stärke ${staerkeText(sm)}`, { groesse: 11.5 * s, farbe: FARBE.grau, ausrichtung: "rechts" });
+    if (!fz.length) pdf.text(x + w / 2, y + (AB_KOPF + 16) * s - 6.5 * s, "keine Fahrzeuge", { groesse: 13 * s, farbe: FARBE.hell, ausrichtung: "mitte" });
+    fz.forEach((f, i) => {
+      const cy = y + (AB_KOPF + i * FZ_HOEHE) * s;
+      const ch = (FZ_HOEHE - 6) * s;
+      pdf.rahmen(x + 12 * s, cy, (AB_BREITE - 24) * s, ch, { fuellung: "#f1f3f6", rand: FARBE.linie, staerke: 0.5, radius: 7 * s });
+      pdf.text(x + 22 * s, cy + ch / 2 - 7.5 * s, kurz(f.bezeichnung, 22), { groesse: 15 * s, fett: true });
+      pdf.text(x + (AB_BREITE - 24) * s, cy + ch / 2 - 6.5 * s, staerkeText(f.staerke), { groesse: 13 * s, farbe: FARBE.grau, ausrichtung: "rechts" });
+    });
+  }
+  // Textfelder
+  for (const t of brd.texte) {
+    t.text.split("\n").forEach((z, i) => pdf.text(X(t.x + 10), Y(t.y + 7 + i * TEXT_GROESSE * 1.3), z, { groesse: TEXT_GROESSE * s }));
+  }
+  r.y = oy + bh * s + 12;
 }
 
 // ---- Inhalt ----------------------------------------------------------------
@@ -273,13 +345,14 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
 
   // ===== Teil 2: Einsatzabschnitte ===========================================
   r.teil(2, "Einsatzabschnitte", kopfzeile);
+  organigrammZeichnen(r, board);
   const abschnitte = board.board.abschnitte;
   const freieStatus4 = board.fahrzeuge.filter((f) => f.abschnitt_id === null);
   if (!abschnitte.length) r.absatz("Keine Einsatzabschnitte angelegt.", { farbe: FARBE.grau });
   else {
     r.tabelle(
-      [{ titel: "Abschnitt", anteil: 1.5 }, { titel: "Art", anteil: 1.3 }, { titel: "Führungskraft", anteil: 1.5 },
-        { titel: "Zugeordnete Fahrzeuge", anteil: 2.8 }, { titel: "Stärke", anteil: 0.9 }],
+      [{ titel: "Abschnitt", anteil: 1.5 }, { titel: "Art", anteil: 1.75 }, { titel: "Führungskraft", anteil: 1.4 },
+        { titel: "Zugeordnete Fahrzeuge", anteil: 2.5 }, { titel: "Stärke", anteil: 0.85 }],
       abschnitte.map((a) => {
         const fz = board.fahrzeuge.filter((f) => f.abschnitt_id === a.id);
         return { zellen: [a.name, ABSCHNITTSARTEN.find((x) => x.key === a.art)?.name || "", a.fuehrungskraft || "—",

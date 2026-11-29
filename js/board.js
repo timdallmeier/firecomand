@@ -9,15 +9,13 @@
 // Bedienung: Touch (ein Finger = verschieben, zwei Finger = Ansicht zoomen/verschieben) und Maus.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, LINIENFARBEN, LINIENSTILE, fahrzeugstatusText, staerkeText } from "./daten/struktur.js";
+import { ABSCHNITTSARTEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, fahrzeugstatusText, staerkeText } from "./daten/struktur.js";
+import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, anordnen, geometrie, verbindungsWege } from "./organigramm.js";
 import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast, zahl } from "./ui.js";
 
-const AB_BREITE = 250;
+const formText = (f) => (f === "rechtwinklig" ? "┗┓ Rechtwinklig" : "╲ Gerade");
 const kuerzen = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
-const AB_KOPF = 84;
-const FZ_HOEHE = 38;
-const TEXT_GROESSE = 18;
 const farbeWert = (k) => LINIENFARBEN.find((f) => f.key === k)?.wert || LINIENFARBEN[0].wert;
 
 export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
@@ -29,6 +27,7 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
   let verbindenStart = null;
   let farbe = "weiss";
   let stil = "fuehrung";
+  let form = "rechtwinklig";             // neue Verbindungen: rechtwinklig (Organigramm) oder gerade
   let beendet = false;
 
   main.innerHTML = `
@@ -45,10 +44,12 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
         <div class="bl-gruppe">
           <button class="wz primaer" type="button" data-neu="abschnitt">+ Abschnitt</button>
           <button class="wz" type="button" data-neu="text">+ Text</button>
+          <button class="wz" type="button" data-anordnen title="Alle Abschnitte als Organigramm ausrichten">Anordnen</button>
         </div>
         <div class="bl-gruppe" data-linienwahl>
           ${LINIENFARBEN.map((f) => `<button class="farbe" type="button" data-farbe="${f.key}" aria-pressed="${f.key === farbe}" title="${esc(f.name)}" style="--f:${f.wert}"></button>`).join("")}
           <button class="wz" type="button" data-stil title="Linienart">${stil === "fuehrung" ? "━ Führung" : "┅ Kommunikation"}</button>
+          <button class="wz" type="button" data-form title="Verlauf der Verbindung">${formText(form)}</button>
         </div>
         <div class="bl-gruppe" data-auswahlaktionen hidden>
           <button class="wz" type="button" data-aktion="bearbeiten">Bearbeiten</button>
@@ -89,35 +90,13 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
 
   // ---- Geometrie ----------------------------------------------------------
   const fahrzeugeIn = (aid) => bd.fahrzeuge.filter((f) => f.abschnitt_id === aid);
-  const abHoehe = (a) => AB_KOPF + Math.max(1, fahrzeugeIn(a.id).length) * FZ_HOEHE + 12;
+  const geo = () => geometrie(bd.board, bd.fahrzeuge);
+  const abHoehe = (a) => geo().box("abschnitt", a).h;
   const textZeilen = (t) => t.text.split("\n");
-  const textMasse = (t) => {
-    const z = textZeilen(t);
-    return { w: Math.max(40, Math.max(...z.map((s) => s.length)) * TEXT_GROESSE * 0.56) + 20, h: z.length * TEXT_GROESSE * 1.3 + 14 };
-  };
-  function box(art, e) {
-    if (art === "abschnitt") return { x: e.x, y: e.y, w: AB_BREITE, h: abHoehe(e) };
-    if (art === "text") { const m = textMasse(e); return { x: e.x, y: e.y, w: m.w, h: m.h }; }
-    return null;
-  }
+  const textMasse = (t) => geo().textMasse(t);
+  const box = (art, e) => geo().box(art, e);
   const liste = (art) => bd.board[{ abschnitt: "abschnitte", text: "texte", linie: "linien" }[art]];
   const finde = (art, id) => liste(art)?.find((x) => x.id === id);
-  const mitte = (art, id) => {
-    const e = finde(art, id);
-    const b = e && box(art, e);
-    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, b } : null;
-  };
-  // Endpunkt am Rand des Rechtecks statt in der Mitte
-  function randpunkt(m, ziel) {
-    const dx = ziel.x - m.x;
-    const dy = ziel.y - m.y;
-    if (!dx && !dy) return m;
-    const sx = (m.b.w / 2 + 4) / Math.abs(dx || 1e-9);
-    const sy = (m.b.h / 2 + 4) / Math.abs(dy || 1e-9);
-    const s = Math.min(sx, sy);
-    return { x: m.x + dx * s, y: m.y + dy * s };
-  }
-
   // ---- Ansicht (Verschieben / Zoomen) -------------------------------------
   const flaecheGroesse = () => svg.getBoundingClientRect();
   function ansichtAnwenden() {
@@ -169,18 +148,15 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
   }
 
   // ---- Darstellung ----------------------------------------------------------
-  function linieSvg(l) {
+  function linieSvg(l, wege) {
     const farb = farbeWert(l.farbe);
     const dash = l.stil === "kommunikation" ? `stroke-dasharray="12 9"` : "";
     const gewaehlt = auswahl?.art === "linie" && auswahl.id === l.id;
     let d;
     if (l.art === "verbindung") {
-      const a = mitte(l.von.art, l.von.id);
-      const b = mitte(l.nach.art, l.nach.id);
-      if (!a || !b) return "";
-      const p1 = randpunkt(a, b);
-      const p2 = randpunkt(b, a);
-      d = `M${p1.x} ${p1.y}L${p2.x} ${p2.y}`;
+      const w = wege.get(l.id);
+      if (!w) return "";
+      d = w.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
     } else {
       d = l.punkte.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
     }
@@ -230,7 +206,11 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       </text></g>`;
   }
 
-  function linienZeichnen() { ebLinien.innerHTML = bd.board.linien.map(linieSvg).join(""); }
+  function linienZeichnen() {
+    const { wege, knoten } = verbindungsWege(bd.board, bd.fahrzeuge);
+    ebLinien.innerHTML = bd.board.linien.map((l) => linieSvg(l, wege)).join("")
+      + knoten.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#e8ebef" pointer-events="none"/>`).join("");
+  }
   function zeichnen() {
     linienZeichnen();
     ebElemente.innerHTML = bd.board.abschnitte.map(abschnittSvg).join("") + bd.board.texte.map(textSvg).join("");
@@ -260,6 +240,7 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     wurzel.querySelectorAll("[data-modus]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.modus === modus));
     wurzel.querySelectorAll("[data-farbe]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.farbe === farbe));
     wurzel.querySelector("[data-stil]").textContent = stil === "fuehrung" ? "━ Führung" : "┅ Kommunikation";
+    wurzel.querySelector("[data-form]").textContent = formText(form);
     const aktionen = wurzel.querySelector("[data-auswahlaktionen]");
     aktionen.hidden = !auswahl;
     aktionen.querySelector('[data-aktion="bearbeiten"]').hidden = auswahl?.art === "linie" && finde("linie", auswahl.id)?.art === "frei";
@@ -327,7 +308,7 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
         else {
           const von = verbindenStart;
           verbindenStart = null;
-          aktion({ typ: "linie_neu", art: "verbindung", von, nach: { art: el.art, id: el.id }, stil, farbe }, "Verbindung erstellt.");
+          aktion({ typ: "linie_neu", art: "verbindung", von, nach: { art: el.art, id: el.id }, stil, farbe, form }, "Verbindung erstellt.");
         }
       } else { verbindenStart = null; zeichnen(); }
       geste = { typ: "pan", sx: ev.clientX, sy: ev.clientY, ax: ansicht.x, ay: ansicht.y, bewegt: false };
@@ -507,6 +488,13 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       stil = stil === "fuehrung" ? "kommunikation" : "fuehrung";
       if (auswahl?.art === "linie") aktion({ typ: "linie_aendern", id: auswahl.id, stil });
       leisteAktualisieren();
+    } else if (b.dataset.form !== undefined) {
+      form = form === "rechtwinklig" ? "gerade" : "rechtwinklig";
+      const l = auswahl?.art === "linie" ? finde("linie", auswahl.id) : null;
+      if (l?.art === "verbindung") aktion({ typ: "linie_aendern", id: l.id, form });
+      leisteAktualisieren();
+    } else if (b.dataset.anordnen !== undefined) {
+      organigrammAnordnen();
     } else if (b.dataset.zoom !== undefined) {
       const z = Number(b.dataset.zoom);
       if (z === 0) einpassen(); else zoomen(z > 0 ? 1.25 : 0.8);
@@ -649,10 +637,29 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     sheet.querySelector("[data-weg]").addEventListener("click", () => { dialogSchliessen(true); loeschen(); });
   }
 
+  function organigrammAnordnen() {
+    if (!bd.board.abschnitte.length) { toast("Noch keine Abschnitte vorhanden."); return; }
+    const sheet = dialog({
+      titel: "Als Organigramm anordnen",
+      koerper: `<p class="text-2" style="margin:0">Alle Abschnitte werden nach ihren Verbindungen (Linienart „Führung“) ausgerichtet:
+        der zuerst angetippte Abschnitt einer Verbindung steht oben, die untergeordneten gleichmäßig darunter.
+        Einsatzleitung und Einsatzzentrale stehen in der obersten Reihe. Textfelder bleiben, wo sie sind.
+        Danach lässt sich alles weiterhin frei verschieben.</p>`,
+      fuss: `<span class="summe"></span><button class="knopf" type="button" data-schliessen>Abbrechen</button>
+        <button class="knopf knopf-primaer" type="button" data-ok>Anordnen</button>`,
+    });
+    sheet.querySelector("[data-ok]").addEventListener("click", async () => {
+      dialogSchliessen(true);
+      if (await aktion({ typ: "anordnen", positionen: anordnen(bd.board, bd.fahrzeuge) }, "Abschnitte angeordnet.")) einpassen();
+    });
+  }
+
   function linienDialog(l) {
     const sheet = dialog({
       titel: l.art === "verbindung" ? "Verbindung" : "Linie",
       koerper: `
+        ${l.art === "verbindung" ? `<div class="feldgruppe"><label>Verlauf</label><div class="seg" data-formwahl>
+          ${LINIENFORMEN.map((f) => `<button type="button" data-k="${f.key}" aria-pressed="${f.key === (l.form || "gerade")}">${esc(f.name)}</button>`).join("")}</div></div>` : ""}
         <div class="feldgruppe"><label>Linienart</label><div class="seg" data-stilwahl>
           ${LINIENSTILE.map((s) => `<button type="button" data-k="${s.key}" aria-pressed="${s.key === l.stil}">${esc(s.name)}</button>`).join("")}</div></div>
         <div class="feldgruppe"><label>Farbe</label><div class="farbreihe">
@@ -660,6 +667,10 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       fuss: `<button class="knopf knopf-gefahr" type="button" data-weg>Löschen</button><span class="summe"></span>
         <button class="knopf" type="button" data-schliessen>Schließen</button>`,
     });
+    sheet.querySelectorAll("[data-formwahl] [data-k]").forEach((b) => b.addEventListener("click", async () => {
+      await aktion({ typ: "linie_aendern", id: l.id, form: b.dataset.k });
+      sheet.querySelectorAll("[data-formwahl] [data-k]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    }));
     sheet.querySelectorAll("[data-stilwahl] [data-k]").forEach((b) => b.addEventListener("click", async () => {
       await aktion({ typ: "linie_aendern", id: l.id, stil: b.dataset.k });
       sheet.querySelectorAll("[data-stilwahl] [data-k]").forEach((x) => x.setAttribute("aria-pressed", x === b));
