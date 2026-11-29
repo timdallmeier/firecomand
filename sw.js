@@ -2,7 +2,7 @@
 // FIRECOMMAND nach dem ersten Laden ohne Netz startet.
 // Bei einer neuen Version VERSION erhöhen.
 
-const VERSION = "firecommand-ipad-13";
+const VERSION = "firecommand-ipad-14";
 const DATEIEN = [
   "./",
   "./index.html",
@@ -39,10 +39,15 @@ const DATEIEN = [
 ];
 
 self.addEventListener("install", (e) => {
-  // cache: "reload" umgeht den Browser-Zwischenspeicher – so landen bei einem Update
-  // garantiert die neuen Dateien auf dem Gerät (GitHub Pages speichert bis zu 10 Minuten zwischen).
+  // Jede Datei wird mit der Versionskennung abgerufen (?v=…) und am Browser-Zwischenspeicher vorbei.
+  // So kann der Zwischenspeicher von GitHub Pages (bis zu 10 Minuten) keine alten Dateien mehr
+  // unterschieben – vorher konnte ein Update „halb“ ankommen (neue und alte Dateien gemischt).
   e.waitUntil(caches.open(VERSION)
-    .then((c) => c.addAll(DATEIEN.map((u) => new Request(u, { cache: "reload" }))))
+    .then((c) => Promise.all(DATEIEN.map(async (u) => {
+      const antwort = await fetch(new Request(`${u}${u.includes("?") ? "&" : "?"}v=${VERSION}`, { cache: "reload" }));
+      if (!antwort.ok) throw new Error(`${u}: ${antwort.status}`);
+      await c.put(u, antwort);
+    })))
     .then(() => self.skipWaiting()));
 });
 
