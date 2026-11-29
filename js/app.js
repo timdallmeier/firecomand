@@ -420,7 +420,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "5";
+const APP_VERSION = "5.1";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",
@@ -459,7 +459,12 @@ document.addEventListener("dialog-geschlossen", () => {
 if ("serviceWorker" in navigator) {
   // Neue Version: Sobald sie bereitsteht, wird sie geladen (nicht während eine Eingabe offen ist).
   let hatteVersion = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Offline-Modus nicht verfügbar:", e));
+  const anmeldung = navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+  anmeldung.catch((e) => console.warn("Offline-Modus nicht verfügbar:", e));
+  // Auch beim Zurückkehren aus dem Hintergrund nach einer neuen Version sehen (iPad-App wird oft nicht neu gestartet)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") anmeldung.then((r) => r.update()).catch(() => {});
+  });
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (hatteVersion) {
       if (!dialogOffen()) location.reload();
