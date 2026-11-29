@@ -14,6 +14,7 @@ const FELD = {
   status: "Status", besatzung: "Besatzung", staerke: "Stärke", funkrufname: "Funkrufname",
   kennung: "Kennung", bezeichnung: "Bezeichnung", status_key: "Status", standort: "Standort", bemerkungen: "Bemerkungen",
   nummer: "Nr.", art: "Art", stichwort: "Stichwort", ort: "Ort", bemerkung: "Bemerkung",
+  name: "Bezeichnung", fuehrungskraft: "Führungskraft", zeichen: "Zeichen", beschriftung: "Beschriftung", verbindungen: "Verbindungen",
 };
 const SONDER = { system: "System", einsatz: "Einsatz", einsatzabschnitte: "Einsatzabschnitte",
   kraefte: "Kräfte (alt)", kraftstoff: "Kraftstoff (alt)", schlaeuche: "Schläuche und Armaturen (alt)", verpflegung: "Verpflegung (alt)" };
@@ -48,6 +49,7 @@ export function protokollFormatierer(daten, { absolut = false } = {}) {
     if (art === "aufteilung") return "Aufteilung";
     if (art === "text") return "Textfeld";
     if (art === "linie") return "Linie";
+    if (art === "taktisches_zeichen") return "Taktisches Zeichen";
     if (art === "verbindung") return "Verbindung";
     return "";
   }

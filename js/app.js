@@ -419,6 +419,31 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-bearbeiter")) oeffneBearbeiter();
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
+// Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
+const APP_VERSION = "5";
+function oeffneRechtliches() {
+  dialog({
+    titel: "Rechtliches",
+    sub: `FIRECOMMAND · Version ${APP_VERSION} · Prototyp`,
+    koerper: `<div class="rechtliches">
+      <h4>Urheberrecht</h4>
+      <p>© 2026 Tim Dallmeier. FIRECOMMAND (Software, Gestaltung und Texte) ist urheberrechtlich geschützt. Alle Rechte vorbehalten.
+        Vervielfältigung, Weitergabe, Veränderung oder Nutzung außerhalb der vom Rechteinhaber gestatteten Erprobung nur mit dessen vorheriger Zustimmung.</p>
+      <h4>Datenschutz</h4>
+      <p>Alle Einsatz- und Stammdaten werden ausschließlich lokal auf diesem Gerät gespeichert (Browser-Speicher).
+        Die App überträgt keine Einsatzdaten an Server, nutzt keine Cookies zu Analysezwecken und kein Tracking.
+        Beim Laden und Aktualisieren der App über GitHub Pages verarbeitet der Hosting-Anbieter GitHub technisch notwendige Verbindungsdaten
+        (z. B. IP-Adresse) in eigener Verantwortung. Sicherungsdateien entstehen nur, wenn sie selbst erstellt werden.</p>
+      <h4>Haftungshinweis</h4>
+      <p>FIRECOMMAND ist ein Prototyp und ein Hilfsmittel zur Dokumentation. Er ersetzt weder die Einsatzführung noch vorgeschriebene
+        Meldewege oder Dokumentationen. Maßgeblich sind stets die Entscheidungen der Einsatzleitung. Für Vollständigkeit, Richtigkeit
+        und ständige Verfügbarkeit der angezeigten Daten wird keine Gewähr übernommen.</p>
+    </div>`,
+    fuss: `<span class="summe"></span><button class="knopf knopf-primaer" type="button" data-schliessen>Schließen</button>`,
+  });
+}
+document.getElementById("btn-rechtliches").addEventListener("click", oeffneRechtliches);
+
 document.getElementById("hinweisband").addEventListener("click", (e) => {
   if (e.target.closest("[data-sichern]")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });

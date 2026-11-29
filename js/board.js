@@ -9,12 +9,13 @@
 // Bedienung: Touch (ein Finger = verschieben, zwei Finger = Ansicht zoomen/verschieben) und Maus.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, LINIENFARBEN, LINIENSTILE, SYMBOLE, fahrzeugstatusText, staerkeText } from "./daten/struktur.js";
-import { SYMBOL_B, SYMBOL_H, icon, zeichen, zeichenInhalt } from "./symbole.js";
+import { ABSCHNITTSARTEN, LINIENFARBEN, LINIENSTILE, fahrzeugstatusText, staerkeText } from "./daten/struktur.js";
+import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast, zahl } from "./ui.js";
 
 const AB_BREITE = 250;
-const AB_KOPF = 58;
+const kuerzen = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+const AB_KOPF = 84;
 const FZ_HOEHE = 38;
 const TEXT_GROESSE = 18;
 const farbeWert = (k) => LINIENFARBEN.find((f) => f.key === k)?.wert || LINIENFARBEN[0].wert;
@@ -43,7 +44,6 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
         </div>
         <div class="bl-gruppe">
           <button class="wz primaer" type="button" data-neu="abschnitt">+ Abschnitt</button>
-          <button class="wz" type="button" data-neu="symbol">+ Symbol</button>
           <button class="wz" type="button" data-neu="text">+ Text</button>
         </div>
         <div class="bl-gruppe" data-linienwahl>
@@ -97,11 +97,10 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
   };
   function box(art, e) {
     if (art === "abschnitt") return { x: e.x, y: e.y, w: AB_BREITE, h: abHoehe(e) };
-    if (art === "symbol") return { x: e.x, y: e.y, w: SYMBOL_B, h: SYMBOL_H + (e.label ? 26 : 0) };
     if (art === "text") { const m = textMasse(e); return { x: e.x, y: e.y, w: m.w, h: m.h }; }
     return null;
   }
-  const liste = (art) => bd.board[{ abschnitt: "abschnitte", text: "texte", symbol: "symbole", linie: "linien" }[art]];
+  const liste = (art) => bd.board[{ abschnitt: "abschnitte", text: "texte", linie: "linien" }[art]];
   const finde = (art, id) => liste(art)?.find((x) => x.id === id);
   const mitte = (art, id) => {
     const e = finde(art, id);
@@ -140,7 +139,7 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     ansichtSpeichern();
   }
   function einpassen() {
-    const boxen = ["abschnitt", "text", "symbol"].flatMap((art) => liste(art).map((e) => box(art, e)));
+    const boxen = ["abschnitt", "text"].flatMap((art) => liste(art).map((e) => box(art, e)));
     for (const l of bd.board.linien) if (l.art === "frei") for (const [x, y] of l.punkte) boxen.push({ x, y, w: 0, h: 0 });
     const r = flaecheGroesse();
     const nutzbar = { w: r.width - (seite.offsetWidth || 0) - 40, h: r.height - 40 };
@@ -211,10 +210,12 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       <rect width="${AB_BREITE}" height="${h}" rx="12" fill="#14181e" stroke="${gewaehlt || start ? "#5fa8f0" : "#3a4350"}" stroke-width="${gewaehlt || start ? 3 : 1.5}"/>
       <rect width="${AB_BREITE}" height="${AB_KOPF - 8}" rx="12" fill="#1b2028"/>
       <rect y="${AB_KOPF - 20}" width="${AB_BREITE}" height="12" fill="#1b2028"/>
-      ${art?.kuerzel ? `<rect x="12" y="14" width="${art.kuerzel.length * 9 + 14}" height="22" rx="5" fill="none" stroke="#ef5a43" stroke-width="1.6"/>
-        <text x="${19 + art.kuerzel.length * 4.5}" y="25" text-anchor="middle" dominant-baseline="central" fill="#ef5a43" font-size="12" font-weight="700">${esc(art.kuerzel)}</text>` : ""}
-      <text x="${art?.kuerzel ? 32 + art.kuerzel.length * 9 : 14}" y="25" dominant-baseline="central" fill="#ffffff" font-size="17" font-weight="700">${esc(a.name)}</text>
-      <text x="${AB_BREITE - 12}" y="${AB_KOPF - 14}" text-anchor="end" dominant-baseline="central" fill="#8a93a2" font-size="11.5">${zahl(fz.length)} Fzg · Stärke ${staerkeText(summe)}</text>
+      ${art?.kuerzel ? `<rect x="12" y="13" width="${art.kuerzel.length * 9 + 14}" height="22" rx="5" fill="none" stroke="#ef5a43" stroke-width="1.6"/>
+        <text x="${19 + art.kuerzel.length * 4.5}" y="24" text-anchor="middle" dominant-baseline="central" fill="#ef5a43" font-size="12" font-weight="700">${esc(art.kuerzel)}</text>` : ""}
+      <text x="${art?.kuerzel ? 32 + art.kuerzel.length * 9 : 14}" y="24" dominant-baseline="central" fill="#ffffff" font-size="17" font-weight="700">${esc(kuerzen(a.name, art?.kuerzel ? 20 : 24))}</text>
+      <text x="14" y="47" dominant-baseline="central" font-size="13" fill="${a.fuehrungskraft ? "#d5dae2" : "#6f7886"}">${a.fuehrungskraft
+        ? `<tspan fill="#8a93a2">Führungskraft: </tspan>${esc(kuerzen(a.fuehrungskraft, 24))}` : "Führungskraft nicht eingetragen"}</text>
+      <text x="${AB_BREITE - 12}" y="${AB_KOPF - 18}" text-anchor="end" dominant-baseline="central" fill="#8a93a2" font-size="11.5">${zahl(fz.length)} Fzg · Stärke ${staerkeText(summe)}</text>
       ${chips}
     </g>`;
   }
@@ -229,19 +230,10 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       </text></g>`;
   }
 
-  function symbolSvg(s) {
-    const gewaehlt = (auswahl?.art === "symbol" && auswahl.id === s.id) || (verbindenStart?.art === "symbol" && verbindenStart.id === s.id);
-    return `<g data-el="symbol:${s.id}" transform="translate(${s.x} ${s.y})" class="el">
-      <rect x="-6" y="-6" width="${SYMBOL_B + 12}" height="${SYMBOL_H + 12 + (s.label ? 26 : 0)}" rx="8" fill="${gewaehlt ? "rgba(95,168,240,.12)" : "rgba(0,0,0,.001)"}" stroke="${gewaehlt ? "#5fa8f0" : "none"}" stroke-dasharray="5 4"/>
-      ${zeichenInhalt(s.symbol)}
-      ${s.label ? `<text x="${SYMBOL_B / 2}" y="${SYMBOL_H + 13}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="15" font-weight="600">${esc(s.label)}</text>` : ""}
-    </g>`;
-  }
-
   function linienZeichnen() { ebLinien.innerHTML = bd.board.linien.map(linieSvg).join(""); }
   function zeichnen() {
     linienZeichnen();
-    ebElemente.innerHTML = bd.board.abschnitte.map(abschnittSvg).join("") + bd.board.symbole.map(symbolSvg).join("") + bd.board.texte.map(textSvg).join("");
+    ebElemente.innerHTML = bd.board.abschnitte.map(abschnittSvg).join("") + bd.board.texte.map(textSvg).join("");
     seiteZeichnen();
     leisteAktualisieren();
   }
@@ -271,7 +263,7 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     const aktionen = wurzel.querySelector("[data-auswahlaktionen]");
     aktionen.hidden = !auswahl;
     aktionen.querySelector('[data-aktion="bearbeiten"]').hidden = auswahl?.art === "linie" && finde("linie", auswahl.id)?.art === "frei";
-    const texte = { verbinden: verbindenStart ? "Jetzt das zweite Element antippen." : "Erstes Element antippen (Abschnitt, Symbol oder Text).",
+    const texte = { verbinden: verbindenStart ? "Jetzt das zweite Element antippen." : "Erstes Element antippen (Abschnitt oder Text).",
       zeichnen: "Mit Finger oder Stift auf die Fläche zeichnen." };
     hinweis.textContent = texte[modus] || "";
     hinweis.hidden = !texte[modus];
@@ -519,7 +511,6 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       const z = Number(b.dataset.zoom);
       if (z === 0) einpassen(); else zoomen(z > 0 ? 1.25 : 0.8);
     } else if (b.dataset.neu === "abschnitt") neuerAbschnitt();
-    else if (b.dataset.neu === "symbol") neuesSymbol();
     else if (b.dataset.neu === "text") textDialog(null);
     else if (b.dataset.aktion === "bearbeiten") bearbeiten();
     else if (b.dataset.aktion === "loeschen") loeschen();
@@ -547,6 +538,8 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
         </div></div>
         <div class="feldgruppe"><label for="ab-name">Bezeichnung *</label>
           <input id="ab-name" maxlength="60" value="${esc(vorschlag(art))}" autocomplete="off"></div>
+        <div class="feldgruppe"><label for="ab-fk">Führungskraft</label>
+          <input id="ab-fk" maxlength="60" value="" autocomplete="off" placeholder="Name der Führungskraft"></div>
         <p class="text-2" style="margin:0">Die Kachel erscheint in der Mitte der Ansicht und lässt sich danach frei verschieben.</p>`,
       fuss: `<span class="summe"></span><button class="knopf" type="button" data-schliessen>Abbrechen</button>
         <button class="knopf knopf-primaer" type="button" data-ok>Hinzufügen</button>`,
@@ -563,8 +556,10 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
       const p = neuePosition(AB_BREITE, AB_KOPF + FZ_HOEHE);
       const m = sheet.querySelector("[data-meldung]");
       if (!input.value.trim()) { m.textContent = "Bitte eine Bezeichnung eintragen."; m.hidden = false; return; }
+      const name = input.value;
+      const fuehrungskraft = sheet.querySelector("#ab-fk").value;
       dialogSchliessen(true);
-      if (await aktion({ typ: "abschnitt_neu", art, name: input.value, ...p })) {
+      if (await aktion({ typ: "abschnitt_neu", art, name, fuehrungskraft, ...p })) {
         const neu = bd.board.abschnitte[bd.board.abschnitte.length - 1];
         auswahl = { art: "abschnitt", id: neu.id };
         modus = "auswahl";
@@ -574,50 +569,6 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     sheet.querySelector("[data-ok]").addEventListener("click", ok);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
     input.select();
-  }
-
-  function neuesSymbol() {
-    const gruppen = [...new Set(SYMBOLE.map((s) => s.gruppe))];
-    const sheet = dialog({
-      titel: "Taktisches Zeichen hinzufügen",
-      sub: "Eigene Symbolbibliothek, angelehnt an taktische Zeichen",
-      koerper: `${gruppen.map((g) => `
-        <div class="block"><h4>${esc(g)}</h4><div class="symbol-raster">
-          ${SYMBOLE.filter((s) => s.gruppe === g).map((s) => `
-            <button class="symbol-wahl" type="button" data-symbol="${s.key}">${zeichen(s.key, 72)}<span>${esc(s.name)}</span></button>`).join("")}
-        </div></div>`).join("")}`,
-    });
-    sheet.querySelectorAll("[data-symbol]").forEach((b) => b.addEventListener("click", () => {
-      const s = SYMBOLE.find((x) => x.key === b.dataset.symbol);
-      symbolBeschriften(s, null);
-    }));
-  }
-
-  function symbolBeschriften(s, vorhanden) {
-    const sheet = dialog({
-      titel: vorhanden ? "Zeichen bearbeiten" : s.name,
-      koerper: `
-        <div class="symbol-vorschau">${zeichen(s.key, 120)}</div>
-        <div class="feldgruppe"><label for="sy-label">Beschriftung</label>
-          <input id="sy-label" maxlength="60" value="${esc(vorhanden?.label || "")}" autocomplete="off" placeholder="z. B. Funkrufname oder Bezeichnung"></div>`,
-      fuss: `${vorhanden ? '<button class="knopf knopf-gefahr" type="button" data-weg>Löschen</button>' : ""}<span class="summe"></span>
-        <button class="knopf" type="button" data-schliessen>Abbrechen</button>
-        <button class="knopf knopf-primaer" type="button" data-ok>${vorhanden ? "Speichern" : "Hinzufügen"}</button>`,
-    });
-    const input = sheet.querySelector("#sy-label");
-    input.focus();
-    const ok = async () => {
-      dialogSchliessen(true);
-      if (vorhanden) await aktion({ typ: "symbol_aendern", id: vorhanden.id, label: input.value });
-      else if (await aktion({ typ: "symbol_neu", symbol: s.key, label: input.value, ...neuePosition(SYMBOL_B, SYMBOL_H) })) {
-        auswahl = { art: "symbol", id: bd.board.symbole[bd.board.symbole.length - 1].id };
-        modus = "auswahl";
-        zeichnen();
-      }
-    };
-    sheet.querySelector("[data-ok]").addEventListener("click", ok);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
-    sheet.querySelector("[data-weg]")?.addEventListener("click", () => { dialogSchliessen(true); loeschen(true); });
   }
 
   function textDialog(vorhanden) {
@@ -664,6 +615,8 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
         <div class="meldung fehler" data-meldung hidden></div>
         <div class="feldgruppe"><label for="ab-name">Bezeichnung *</label>
           <input id="ab-name" maxlength="60" value="${esc(a.name)}" autocomplete="off"></div>
+        <div class="feldgruppe"><label for="ab-fk">Führungskraft</label>
+          <input id="ab-fk" maxlength="60" value="${esc(a.fuehrungskraft || "")}" autocomplete="off" placeholder="Name der Führungskraft"></div>
         <div class="feldgruppe"><label>Art</label><div class="seg status" data-art>
           ${ABSCHNITTSARTEN.map((x) => `<button type="button" data-k="${x.key}" aria-pressed="${x.key === art}">${esc(x.name)}</button>`).join("")}
         </div></div>
@@ -689,8 +642,9 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     sheet.querySelector("[data-ok]").addEventListener("click", async () => {
       const name = sheet.querySelector("#ab-name").value;
       if (!name.trim()) { const m = sheet.querySelector("[data-meldung]"); m.textContent = "Bitte eine Bezeichnung eintragen."; m.hidden = false; return; }
+      const fuehrungskraft = sheet.querySelector("#ab-fk").value;
       dialogSchliessen(true);
-      await aktion({ typ: "abschnitt_aendern", id: a.id, name, art });
+      await aktion({ typ: "abschnitt_aendern", id: a.id, name, art, fuehrungskraft });
     });
     sheet.querySelector("[data-weg]").addEventListener("click", () => { dialogSchliessen(true); loeschen(); });
   }
@@ -723,7 +677,6 @@ export async function zeigeBoard(main, { daten, nurLesen, neuLaden }) {
     if (!e) return;
     if (auswahl.art === "abschnitt") abschnittDialog(e);
     else if (auswahl.art === "text") textDialog(e);
-    else if (auswahl.art === "symbol") symbolBeschriften(SYMBOLE.find((s) => s.key === e.symbol), e);
     else if (auswahl.art === "linie") linienDialog(e);
   }
 
