@@ -133,6 +133,10 @@ function einsatzPruefen(e, stamm) {
   const ez = e.stand?.einsatzzentrale || {};
   if (!STAERKE_FUNKTIONEN.every((f) => istZahl(ez[f.key] ?? 0) && (ez[f.key] ?? 0) <= 999)) ablehnen(`Einsatz ${e.nummer}: ungültige Stärke der Einsatzzentrale.`);
   stand.einsatzzentrale = Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, ez[f.key] || 0]));
+  const ruhe = Array.isArray(e.stand?.ruhe) ? e.stand.ruhe : [];
+  if (ruhe.some((g) => !istZeit(g?.zeit) || !STAERKE_FUNKTIONEN.every((f) => istZahl(g[f.key] ?? 0)))) ablehnen(`Einsatz ${e.nummer}: ungültige Ruhezeit-Angaben.`);
+  stand.ruhe = ruhe.map((g) => ({ zeit: g.zeit, ...Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, g[f.key] || 0])) }))
+    .filter((g) => g.b4 + g.b3 + g.b1 > 0);
   const f24 = Array.isArray(e.stand?.fact24) ? e.stand.fact24 : [];
   if (f24.some((x) => !istZeit(x?.zeit))) ablehnen(`Einsatz ${e.nummer}: ungültige FACT24-Angaben.`);
   stand.fact24 = f24.map((x) => ({ zeit: x.zeit, von: typeof x.von === "string" ? x.von.slice(0, 60) : null }));

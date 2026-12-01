@@ -382,7 +382,8 @@ function cockpitDaten(stamm, einsatz) {
   return {
     fahrzeuge: fz, abrollbehaelter: ab, ist, einsatzzentrale: { ...ez },
     fahrzeuge_im_einsatz: imEinsatz.length,
-    nachalarmiert: nach("nachalarmiert"), auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"),
+    nachalarmiert: nach("nachalarmiert"), auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"), eingesetzt: nach("eingesetzt"),
+    in_ruhe: nach("in_ruhe"), ruhe: structuredClone(ruheVon(einsatz)),
     fact24: structuredClone(einsatz.stand.fact24 || []),
     letzte_lagemeldung: lage ? { nr: lage.nr, zeit: lage.zeit } : null,
     meldestellen_offen: stellen.filter((m) => !m.kontakte.length).length, meldestellen_gesamt: stellen.length,
@@ -527,6 +528,34 @@ export function uebersicht(stamm, einsatz) {
   };
 }
 
+// ---- Ruhezeit: Gruppen mit Uhrzeit („seit 12:10 – 2 B I, 1 B III“) --------------
+// Jede Gruppe = Kräfte, die zur selben Zeit (± 2 Minuten) in Ruhezeit gingen. „einsatzbereit“ nimmt aus der ältesten.
+const ruheVon = (e) => (e.stand.ruhe ||= []);
+function ruheAendern(einsatz, funktion, delta, benutzer) {
+  const r = ruheVon(einsatz);
+  const name = STAERKE_FUNKTIONEN.find((f) => f.key === funktion)?.name || funktion;
+  if (delta > 0) {
+    const letzte = r[r.length - 1];
+    const jetztZ = jetzt();
+    if (letzte && Date.now() - Date.parse(letzte.zeit) < 2 * 60000) letzte[funktion] = (letzte[funktion] || 0) + delta;
+    else r.push({ zeit: jetztZ, b4: 0, b3: 0, b1: 0, [funktion]: delta });
+    etbAnhaengen(einsatz, { art: "information", text: `${delta} ${name} abgelöst – in Ruhezeit.` }, benutzer, true);
+  } else {
+    let rest = -delta;
+    for (const g of r) {
+      while (rest > 0 && g[funktion] > 0) { g[funktion] -= 1; rest -= 1; }
+      if (!rest) break;
+    }
+    for (let i = r.length - 1; i >= 0; i--) if (!(r[i].b4 + r[i].b3 + r[i].b1)) r.splice(i, 1);
+    etbAnhaengen(einsatz, { art: "information", text: `${-delta} ${name} aus der Ruhezeit wieder einsatzbereit.` }, benutzer, true);
+  }
+}
+// Kräfte-Bewegungen, die die Ruhezeit betreffen, laufen über diese Stelle
+function kraefteRuhe(einsatz, katKey, status, delta, benutzer) {
+  if (!katKey.startsWith("kraefte_") || status !== "in_ruhe" || !delta) return;
+  ruheAendern(einsatz, katKey.slice(8), delta, benutzer);
+}
+
 // ---- Mengen --------------------------------------------------------------
 function vorratPruefen(kat, m) {
   if (kat.typ !== "vorrat") return;
@@ -585,6 +614,7 @@ export function mengeAendern(einsatz, katKey, feldKey, delta, benutzer) {
   vorratPruefen(kat, { ...m, [feldKey]: neu });
   einsatz.stand.bestand[katKey] ||= {};
   einsatz.stand.bestand[katKey][feldKey] = { menge: neu, am: jetzt(), von: benutzer };
+  kraefteRuhe(einsatz, katKey, feldKey, delta, benutzer);
   return abschluss(einsatz, [katEintrag(einsatz, kat, `menge:${feldKey}`, alt === null ? "erfasst" : "geaendert", alt, neu, benutzer)]);
 }
 
@@ -652,10 +682,13 @@ export function umbuchen(einsatz, katKey, von, nach, anzahl, benutzer) {
   if (m[von] === undefined || m[nach] === undefined) throw new FachFehler("Umbuchen ist erst möglich, wenn beide Status erfasst sind.");
   if (m[von] < anzahl) throw new FachFehler(`Im Quellstatus sind nur ${m[von]} vorhanden.`);
   const eintraege = [];
+  einsatz.stand.bestand[katKey] ||= {};
   for (const [s, neu] of [[von, m[von] - anzahl], [nach, m[nach] + anzahl]]) {
     einsatz.stand.bestand[katKey][s] = { menge: neu, am: jetzt(), von: benutzer };
     eintraege.push(katEintrag(einsatz, kat, `menge:${s}`, "umgebucht", m[s], neu, benutzer));
   }
+  kraefteRuhe(einsatz, katKey, nach, anzahl, benutzer);
+  kraefteRuhe(einsatz, katKey, von, -anzahl, benutzer);
   return abschluss(einsatz, eintraege);
 }
 

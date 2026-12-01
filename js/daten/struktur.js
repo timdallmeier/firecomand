@@ -17,6 +17,8 @@ export const STATUS = {
     { key: "nachalarmiert", name: "Nachalarmiert", verfuegbar: 0 },
     { key: "auf_anmarsch", name: "Auf Anmarsch", verfuegbar: 0 },
     { key: "auf_wache", name: "Reserve auf Wache", verfuegbar: 1 },
+    { key: "eingesetzt", name: "Eingesetzt", verfuegbar: 0 },   // aus der Reserve eingesetzt – ohne Zuordnung zu einem Fahrzeug
+    { key: "in_ruhe", name: "In Ruhezeit", verfuegbar: 0 },     // abgelöst: anwesend, aber vorerst nicht einsetzbar
   ],
   einsatzmittel: [
     { key: "einsatzbereit", name: "Einsatzbereit", verfuegbar: 1 },

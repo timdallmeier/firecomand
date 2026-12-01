@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { STAERKE_FUNKTIONEN, STATUS_ERLAUBT, staerkeGesamt, staerkeText } from "./daten/struktur.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
+import { icon } from "./symbole.js";
 
 const LAGEMELDUNG_FAELLIG_MIN = 30;
 const ZUKLAPPEN_AB = 12;           // ab so vielen Fahrzeugen werden die „ruhenden“ zusammengeklappt
@@ -41,9 +42,10 @@ export function zeigeCockpit(main, ctx) {
         <span class="kz-text">B IV / B III / B I / Gesamt · Fahrzeuge Status 3 und 4${summe(c.einsatzzentrale) ? " + Einsatzzentrale" : ""}</span>
       </div>
       <a class="kz" href="#/einsatz/${id}/nachalarmierung">
-        <span class="kz-titel">Reserve · unterwegs</span>
+        <span class="kz-titel">Reserve auf Wache</span>
         <b class="kz-wert zahl">${reserve}</b>
-        <span class="kz-text">${unterwegs} auf Anmarsch${nachalarmiert ? ` · ${nachalarmiert} nachalarmiert` : ""}</span>
+        <span class="kz-text">${[`${unterwegs} unterwegs`, summe(c.eingesetzt) ? `${summe(c.eingesetzt)} eingesetzt` : "",
+          summe(c.in_ruhe) ? `${summe(c.in_ruhe)} in Ruhe seit ${new Date(c.ruhe[0]?.zeit || Date.now()).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ")}</span>
       </a>
       <a class="kz" href="#/einsatz/${id}/fahrzeuge">
         <span class="kz-titel">Fahrzeuge Status 3 und 4</span>
@@ -81,11 +83,20 @@ export function zeigeCockpit(main, ctx) {
         ${o.abschnitt_name ? `<span class="fzk-ab">${esc(o.abschnitt_name)}</span>` : ""}
       </button>`;
   };
+  // Einsatzzentrale: „wie ein Fahrzeug, nur ohne Fahrzeug“ – immer vorn, zählt in die Ist-Stärke
+  const ezKachel = `
+      <button class="fzk ez" type="button" data-ez>
+        <span class="st-ziffer ez-symbol" aria-hidden="true">${icon("kraefte", 26)}</span>
+        <span class="fzk-name">Einsatzzentrale</span>
+        <span class="fzk-stk zahl">${esc(staerkeText(c.einsatzzentrale))}</span>
+        <span class="fzk-ab">ohne Fahrzeug</span>
+      </button>`;
   const fahrzeuge = `
     <section class="cp-block">
       <div class="cp-kopf"><h2>Fahrzeuge</h2><span class="meta">${laufend ? "Antippen: Status und Stärke ändern" : ""}</span>
         <a class="cp-link" href="#/einsatz/${id}/fahrzeuge">Liste bearbeiten</a></div>
-      ${fz.length ? `<div class="fz-raster">${sichtbar.map(kachel).join("")}</div>` : `<p class="text-2">Noch keine Fahrzeuge in der Liste.</p>`}
+      <div class="fz-raster">${ezKachel}${sichtbar.map(kachel).join("")}</div>
+      ${fz.length ? "" : `<p class="text-2">Noch keine Fahrzeuge in der Liste.</p>`}
       ${klappen ? `<button class="mehr-zeigen" type="button" data-alle>${alleZeigen ? "Nur Status 3 und 4 zeigen"
         : `+ ${ruhend.length} weitere Fahrzeuge (${[...new Set(ruhend.map((o) => o.status ?? "–"))].sort().map((s) => `Status ${s}`).join(", ")}) anzeigen`}</button>` : ""}
     </section>`;
@@ -110,6 +121,10 @@ export function zeigeCockpit(main, ctx) {
 
   main.innerHTML = ctx.einsatzLeiste() + `<div class="cockpit">${kennzahlen}${fahrzeuge}${abr}${bereiche}</div>`;
 
+  main.querySelector("[data-ez]")?.addEventListener("click", () => {
+    if (!laufend) return toast("Der Einsatz ist beendet – nur Ansicht.");
+    ezDialog(ctx);
+  });
   main.querySelector("[data-alle]")?.addEventListener("click", () => { alleZeigen = !alleZeigen; zeigeCockpit(main, ctx); });
   main.querySelectorAll("[data-fz]").forEach((b) => b.addEventListener("click", () => {
     if (!laufend) return toast("Der Einsatz ist beendet – nur Ansicht.");
@@ -167,5 +182,35 @@ function schnellDialog(ctx, o) {
   })));
   sheet.querySelector("[data-details]").addEventListener("click", () => dialogSchliessen(true));
   // Nach dem Schließen frisch laden (Kennzahlen, Sortierung)
+  document.addEventListener("dialog-geschlossen", () => { kette.then(() => ctx.neuLaden()); }, { once: true });
+}
+
+// ---- Einsatzzentrale: Stärke B IV / B III / B I -------------------------------------
+function ezDialog(ctx) {
+  let ez = { ...ctx.daten().cockpit.einsatzzentrale };
+  const sheet = dialog({
+    titel: "Einsatzzentrale",
+    sub: "Kräfte ohne Fahrzeug · zählen in die Ist-Stärke. Bearbeiter (Supervisor/Lagedienstführer) sind automatisch enthalten.",
+    koerper: `
+      <div class="stk-wahl">${STAERKE_FUNKTIONEN.map((f) => `
+        <div class="stk-zeile"><span>${f.name}</span>
+          <button class="knopf" type="button" data-stk="${f.key}|-1" aria-label="${f.name} minus">−</button>
+          <b class="zahl" data-wert="${f.key}">${ez[f.key]}</b>
+          <button class="knopf" type="button" data-stk="${f.key}|1" aria-label="${f.name} plus">+</button></div>`).join("")}
+        <div class="stk-summe">Gesamt <b class="zahl" data-gesamt>${summe(ez)}</b></div>
+      </div>
+      <div class="meldung fehler" data-meldung hidden></div>`,
+    fuss: `<span class="summe"></span><button class="knopf knopf-primaer knopf-gross" type="button" data-schliessen>Fertig</button>`,
+  });
+  let kette = Promise.resolve();
+  sheet.querySelectorAll("[data-stk]").forEach((b) => b.addEventListener("click", () => {
+    kette = kette.then(async () => {
+      const [f, delta] = b.dataset.stk.split("|");
+      const neu = await api.einsatzzentrale(f, Number(delta));
+      ez = neu.cockpit.einsatzzentrale;
+      for (const x of STAERKE_FUNKTIONEN) sheet.querySelector(`[data-wert="${x.key}"]`).textContent = ez[x.key];
+      sheet.querySelector("[data-gesamt]").textContent = summe(ez);
+    }).catch((err) => { const me = sheet.querySelector("[data-meldung]"); me.textContent = err.message; me.hidden = false; });
+  }));
   document.addEventListener("dialog-geschlossen", () => { kette.then(() => ctx.neuLaden()); }, { once: true });
 }

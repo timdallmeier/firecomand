@@ -972,3 +972,41 @@ body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: 
 .ue-chips span { padding: 6px 12px; border-radius: 999px; background: var(--flaeche-3); font-size: 16px; }
 .sheet-gross .ue-letzte { font-size: 16px; gap: 6px; padding: 12px 16px; }
 @media (max-width: 640px) { .ue-kz { grid-template-columns: 1fr 1fr; } }
+
+/* Version 9: Nachalarmierung als symmetrische Tabelle, Ruhezeit, Einsatzzentrale-Kachel */
+.f24-zeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.na-tabelle { display: grid; gap: 0; }
+.na-tabelle .na-zeile, .na-tabelle .na-uebergang { display: grid; grid-template-columns: minmax(120px, 1.1fr) repeat(3, minmax(150px, 1fr)) 80px; gap: 10px; align-items: center; }
+.na-tabelle .na-zeile { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 10px 12px; }
+.na-tabelle .na-zeile.na-kopfzeile { background: none; border: 0; padding: 0 12px 6px; }
+.na-tabelle .na-zeile.na-kopfzeile span { font-size: 15px; color: var(--text-2); text-align: center; font-weight: 650; }
+.na-tabelle .na-zeile.wichtig { border-color: rgba(63,174,122,.6); background: #12201a; }
+.na-tabelle .na-zeile.gedaempft { background: #111418; border-style: dashed; }
+.na-tabelle .na-zeile.gedaempft .na-name, .na-tabelle .na-zeile.gedaempft b { color: var(--text-2); }
+.na-name { font-size: 17px; font-weight: 700; }
+.na-zelle { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.na-zelle .knopf { min-height: 50px; min-width: 50px; font-size: 24px; padding: 0; justify-content: center; }
+.na-zelle .knopf:disabled { opacity: .35; }
+.na-zelle b { min-width: 34px; text-align: center; font-size: 24px; }
+.na-gesamt { text-align: center; font-size: 22px; }
+.na-uebergang { padding: 4px 12px; min-height: 44px; }
+.na-pfeil { background: none; border: 0; color: var(--text-2); font: inherit; font-size: 15px; padding: 10px 0; cursor: pointer; text-align: center; }
+.na-pfeil:hover:not(:disabled) { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.na-pfeil:disabled { opacity: .3; cursor: default; }
+.na-pfeil-text { text-align: center; color: var(--text-3); }
+.na-hinweis { font-size: 13.5px; color: var(--text-3); }
+.na-ruhe { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0; }
+.na-ruhe span { padding: 5px 12px; border-radius: 999px; background: var(--flaeche-3); font-size: 15px; color: var(--text-2); }
+.na-ruhe b { color: var(--text); }
+@media (max-width: 900px) {
+  .na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: 96px repeat(3, 1fr) 54px; gap: 6px; }
+  .na-zelle { gap: 6px; }
+  .na-zelle .knopf { min-height: 46px; min-width: 44px; }
+  .na-name { font-size: 15px; }
+  .na-pfeil { font-size: 14px; }
+}
+.fzk.ez { border-color: rgba(95,155,214,.55); }
+.fzk.ez .ez-symbol { background: var(--info); color: #0c0e11; }
+.fzk.ez .ez-symbol svg { width: 26px; height: 26px; }
+.fzk.ez .fzk-name { overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; font-size: 16px; }
+.na-tabelle .na-zeile.na-kopfzeile { display: grid; }

@@ -1,4 +1,17 @@
-# FIRECOMMAND auf dem iPad – offline (Version 8)
+# FIRECOMMAND auf dem iPad – offline (Version 9)
+
+## Neu in Version 9 – Nachalarmierung, Ablösung und Ruhezeit
+
+* **Nachalarmierung als Tabelle:** Spalten B IV / B III / B I / Gesamt, Zeilen im Ablauf:
+  Nachalarmiert → Auf Anmarsch → **Reserve auf Wache** → Eingesetzt → In Ruhezeit.
+  Zwischen den Zeilen dezente Pfeile („zugesagt“, „eingetroffen“, „eingesetzt“, „abgelöst“, „einsatzbereit“).
+* **Eingesetzt:** Kräfte aus der Reserve, die im Einsatz sind – ohne Zuordnung zu einem Fahrzeug.
+* **In Ruhezeit:** abgelöste Kräfte sind anwesend, aber nicht einsetzbar. Die App merkt sich, **seit wann**
+  (z. B. „seit 12:00 – 1 B III, 1 B I“). „Einsatzbereit“ nimmt immer zuerst die älteste Gruppe. Alles steht im ETB.
+* **Ist-Stärke:** Eingesetzte und Kräfte in Ruhezeit zählen **nicht** mit (Ist-Stärke = Fahrzeuge Status 3 und 4 + Einsatzzentrale).
+* **Einsatzzentrale als eigene Kachel** ganz vorn bei den Fahrzeugen (blau) – antippen öffnet die Zähler B IV / B III / B I.
+* Cockpit-Kachel **Reserve auf Wache** zeigt darunter: unterwegs · eingesetzt · in Ruhe seit …
+* Bestehende Einsätze werden übernommen; nichts geht verloren.
 
 ## Neu in Version 8 – Supervisor und Lagedienstführer
 
