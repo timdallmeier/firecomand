@@ -1,5 +1,6 @@
 // Startseite, Einsatz anlegen und Einsatzliste
 
+import { letzteRolle, rolleBinden, rolleFelder } from "./fuehrung.js";
 import { api } from "./api.js";
 import { EINSATZARTEN } from "./daten/struktur.js";
 import { BEREITSTELLUNGSRAUM_STATUS } from "./daten/struktur.js";
@@ -143,6 +144,7 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
   const info = await api.stammInfo();
   // Startbestand erst anbieten, wenn ein Standarddatensatz hinterlegt ist – bis dahin immer „leer starten“
   const mitStandard = info.standarddatensatz_vorhanden;
+  const vorgabe = letzteRolle();
   main.innerHTML = `
     <nav class="pfad"><a href="#/neu">← Art wählen</a></nav>
     <h1 class="seitentitel">${esc(a.name)}</h1>
@@ -154,6 +156,7 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
         <input id="n-ort" maxlength="120" autocomplete="off"></div>
       <div class="feldgruppe"><label for="n-bearbeiter">Wer bearbeitet den Einsatz? *</label>
         <input id="n-bearbeiter" maxlength="60" autocomplete="name" value="${esc(bearbeiter)}" placeholder="Vor- und Nachname"></div>
+      ${rolleFelder(vorgabe, "nr")}
       <button class="knopf knopf-flach" type="button" data-bem-zeigen>+ Bemerkung</button>
       <div class="feldgruppe" data-bem hidden><label for="n-bem">Bemerkung</label>
         <textarea id="n-bem" maxlength="500"></textarea></div>
@@ -164,6 +167,7 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
     </form>`;
   const form = main.querySelector("form");
   const meldung = form.querySelector("[data-meldung]");
+  const rolle = rolleBinden(form, vorgabe, "nr");
   form.querySelector("#n-stichwort").focus();
   form.querySelector("[data-bem-zeigen]").addEventListener("click", (ev) => {
     ev.currentTarget.hidden = true;
@@ -186,7 +190,7 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
     form.querySelector('button[type="submit"]').disabled = true;
     try {
       const e = await api.einsatzAnlegen(daten, { standarddaten: !!form.querySelector('input[name="standard"]')?.checked });
-      await nachAnlegen(e, name);
+      await nachAnlegen(e, name, rolle());
     } catch (e) {
       meldung.textContent = e.message;
       meldung.hidden = false;

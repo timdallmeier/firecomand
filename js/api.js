@@ -66,7 +66,7 @@ export const api = {
     const r = svc.einsatzAnlegen(stamm, daten, bearbeiter, optionen);
     return { eintraege: r.eintraege, neuerEinsatz: r.einsatz, ergebnis: svc.einsatzKurz(r.einsatz) };
   })),
-  einsatzBearbeiter: (name) => imEinsatz((stamm, e) => svc.einsatzBearbeiterSetzen(e, name, bearbeiter)),
+  einsatzBearbeiter: (name, daten) => imEinsatz((stamm, e) => svc.einsatzBearbeiterSetzen(e, name, bearbeiter, daten)),
   einsatzBeenden: () => imEinsatz((stamm, e) => svc.einsatzBeenden(stamm, e, bearbeiter)),
   einsatzzentrale: (funktion, delta) => imEinsatz((stamm, e) => svc.einsatzzentraleSetzen(e, funktion, delta, bearbeiter)),
   fact24Ausloesen: () => imEinsatz((stamm, e) => svc.fact24Ausloesen(e, bearbeiter)),

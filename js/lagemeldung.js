@@ -3,6 +3,7 @@
 
 import { api } from "./api.js";
 import { staerkeText } from "./daten/struktur.js";
+import { personKurz } from "./fuehrung.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
 const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -43,7 +44,7 @@ export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString(
     if (off.length) zeilen.push(`Noch nicht informiert: ${off.map((m) => m.name).join(", ")}`);
   }
   if (eigene.nachforderungen?.trim()) zeilen.push(`Nachforderungen: ${eigene.nachforderungen.trim()}`);
-  zeilen.push(`Bearbeiter: ${e.bearbeiter || "nicht angegeben"}`);
+  zeilen.push(`Bearbeiter: ${personKurz(e)}`);
   return zeilen.join("\n");
 }
 

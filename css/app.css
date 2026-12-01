@@ -914,3 +914,11 @@ body.im-einsatz .inhalt { padding-top: 0; gap: 18px; }
 }
 .fusslink { min-height: 44px; padding: 8px 10px; font-size: 15px; }
 .fzk.ab .fzk-name { grid-row: 1 / span 3; align-self: center; }
+/* Version 8: Führung (Supervisor / Lagedienstführer) */
+.el-person { background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-decoration-color: var(--linie-stark);
+  text-underline-offset: 3px; cursor: pointer; }
+.einsatzleiste.schmal .el-sub { overflow: visible; }
+.briefing .lm-vorschau { max-height: 220px; }
+.ue-letzte { display: grid; gap: 4px; font-size: 14.5px; color: var(--text-2); background: var(--bg); border-radius: 8px; padding: 8px 12px; }
+.ue-letzte b { color: var(--text); }
+.ue-letzte .zahl { color: var(--text); font-weight: 650; margin-right: 4px; }

@@ -216,3 +216,19 @@ export function migriereV7zuV8(stamm, einsaetze) {
   stamm.schema = 8;
   return eintraege;
 }
+
+/**
+ * Schema 8 → 9: Rolle (Supervisor EZ / Lagedienstführer), Funktion und Verlauf der Führung.
+ * Bisherige Bearbeiter erhalten KEINE erfundene Rolle oder Funktion (Rolle nicht angegeben).
+ */
+export function migriereV8zuV9(stamm, einsaetze) {
+  for (const e of einsaetze) {
+    if (e.bearbeiter_rolle === undefined) e.bearbeiter_rolle = null;
+    if (e.bearbeiter_funktion === undefined) e.bearbeiter_funktion = null;
+    if (!Array.isArray(e.fuehrung)) {
+      e.fuehrung = e.bearbeiter ? [{ name: e.bearbeiter, rolle: null, funktion: null, von: e.beginn, bis: e.status === "beendet" ? e.ende : null }] : [];
+    }
+  }
+  stamm.schema = 9;
+  return [];
+}

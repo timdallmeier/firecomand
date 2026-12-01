@@ -24,6 +24,7 @@ import { zeigeNachschub } from "./nachschub.js";
 import { etbDialog, uebergabeDialog, zeigeEtb } from "./etb.js";
 import { oeffneLagemeldung } from "./lagemeldung.js";
 import { zeigeCockpit } from "./cockpit.js";
+import { letzteRolle, merkeRolle, personKurz, rolleBinden, rolleFelder } from "./fuehrung.js";
 import { zeigeNachalarmierung } from "./nachalarmierung.js";
 import { icon } from "./symbole.js";
 import { zeigeFlaechenlage } from "./flaechenlage.js";
@@ -90,7 +91,8 @@ function einsatzBearbeiterDialog({ pflicht = false } = {}) {
       <div class="meldung fehler" data-meldung hidden></div>
       <div class="feldgruppe"><label for="eb-name">Name</label>
         <input id="eb-name" maxlength="60" value="${esc(e.bearbeiter || bearbeiter)}" autocomplete="name" placeholder="Vor- und Nachname"></div>
-      <p class="text-3" style="margin:0">Der Name wird im Änderungsprotokoll und im Lagebericht vermerkt.</p>`,
+      ${e.bearbeiter ? "" : rolleFelder(letzteRolle(), "eb")}
+      <p class="text-3" style="margin:0">${e.bearbeiter ? "Nur die Schreibweise wird korrigiert – Rolle, Funktion und Zählung bleiben." : "Der Name wird im Änderungsprotokoll und im Lagebericht vermerkt."}</p>`,
     fuss: `<span class="summe"></span>${pflicht ? "" : '<button class="knopf" type="button" data-schliessen>Abbrechen</button>'}
       <button class="knopf knopf-primaer knopf-gross" type="button" data-ok>Übernehmen</button>`,
     vorSchliessen: () => !pflicht || gespeichert,
@@ -98,6 +100,7 @@ function einsatzBearbeiterDialog({ pflicht = false } = {}) {
   if (pflicht) sheet.querySelector(".sheet-kopf [data-schliessen]")?.remove();
   const input = sheet.querySelector("#eb-name");
   const meldung = sheet.querySelector("[data-meldung]");
+  const rolle = e.bearbeiter ? null : rolleBinden(sheet, letzteRolle(), "eb");
   setTimeout(() => { input.focus(); input.select(); }, 50);
   const ok = async () => {
     if (!input.value.trim()) { meldung.textContent = "Bitte einen Namen eintragen."; meldung.hidden = false; return; }
@@ -105,7 +108,8 @@ function einsatzBearbeiterDialog({ pflicht = false } = {}) {
     speichereBearbeiter(bearbeiter);
     setzeBearbeiter(bearbeiter);
     try {
-      const d = await api.einsatzBearbeiter(bearbeiter);
+      if (rolle) merkeRolle(rolle().rolle, rolle().funktion);
+      const d = await api.einsatzBearbeiter(bearbeiter, rolle ? rolle() : undefined);
       gespeichert = true;
       dialogSchliessen(true);
       aktualisiert(d);
@@ -150,7 +154,7 @@ function einsatzLeiste(d) {
       <div class="el-info">
         <div class="el-titel"><span class="zahl">${esc(e.nummer)}</span> · ${esc(e.stichwort)}</div>
         <div class="el-sub">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}
-          · ${esc(e.bearbeiter || "kein Bearbeiter")}</div>
+          · ${laufend ? `<button class="el-person" type="button" data-aktion="bearbeiter" title="Übergabe / Übernahme">${esc(personKurz(e))}</button>` : esc(personKurz(e))}</div>
       </div>
       <button class="sicherungs-punkt" type="button" data-aktion="sicherung" title="${esc(zustand.sicherungFaellig || "")} – jetzt sichern"
         aria-label="Sicherung fällig" ${zustand.sicherungFaellig ? "" : "hidden"}></button>
@@ -374,12 +378,13 @@ async function bildschirmAn(an) {
 const einsatzLaeuft = () => zustand.einsatzId !== null && zustand.daten?.einsatz.status === "laufend";
 
 // Neuer Einsatz: Bearbeiter gleich mit eintragen – keine zweite Abfrage
-async function nachAnlegen(e, name) {
+async function nachAnlegen(e, name, { rolle, funktion } = {}) {
   bearbeiter = name;
   speichereBearbeiter(bearbeiter);
   setzeBearbeiter(bearbeiter);
+  merkeRolle(rolle, funktion);
   setzeEinsatz(e.id);
-  await api.einsatzBearbeiter(name);
+  await api.einsatzBearbeiter(name, { rolle, funktion });
   toast(`Einsatz ${e.nummer} eröffnet.`);
   location.hash = `#/einsatz/${e.id}`;
 }
@@ -472,7 +477,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "7";
+const APP_VERSION = "8";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",

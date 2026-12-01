@@ -2,8 +2,8 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8 } from "./migration.js";
-import { ABSCHNITTSARTEN, EINSATZARTEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9 } from "./migration.js";
+import { ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
@@ -141,6 +141,15 @@ function einsatzPruefen(e, stamm) {
     beginn: e.beginn, ende: typeof e.ende === "string" ? e.ende : null, status: e.status,
     angelegt_von: e.angelegt_von ?? null, beendet_von: e.beendet_von ?? null,
     bearbeiter: typeof e.bearbeiter === "string" ? e.bearbeiter.slice(0, 60) : null,
+    bearbeiter_rolle: ROLLEN.some((r) => r.key === e.bearbeiter_rolle) ? e.bearbeiter_rolle : null,
+    bearbeiter_funktion: FUEHRUNGS_FUNKTIONEN.includes(e.bearbeiter_funktion) ? e.bearbeiter_funktion : null,
+    fuehrung: (Array.isArray(e.fuehrung) ? e.fuehrung : []).map((f) => {
+      if (!istText(f?.name, 60) || !f.name.trim() || !istZeit(f.von) || (f.bis !== null && f.bis !== undefined && !istZeit(f.bis))) {
+        ablehnen(`Einsatz ${e.nummer}: ungültiger Verlauf der Führung.`);
+      }
+      return { name: f.name, rolle: ROLLEN.some((r) => r.key === f.rolle) ? f.rolle : null,
+        funktion: FUEHRUNGS_FUNKTIONEN.includes(f.funktion) ? f.funktion : null, von: f.von, bis: f.bis ?? null };
+    }),
     startbestand: e.startbestand === "standarddaten" ? "standarddaten" : "leer",
     stand, letzte_aenderung: typeof e.letzte_aenderung === "string" ? e.letzte_aenderung : e.beginn,
   };
@@ -156,7 +165,7 @@ function etbPruefen(q, nr) {
   let max = 0;
   for (const x of q.eintraege) {
     if (!Number.isInteger(x?.nr) || x.nr <= max || !istZeit(x.zeit) || !istZeit(x.erfasst_am) || !ETB_ARTEN.some((a) => a.key === x.art)
-      || !istText(x.von ?? "", 80) || !istText(x.an ?? "", 80) || !istText(x.text, 2000) || !x.text.trim()
+      || !istText(x.von ?? "", 80) || !istText(x.an ?? "", 80) || !istText(x.text, 4000) || !x.text.trim()
       || (x.weg !== null && x.weg !== undefined && !ETB_WEGE.some((w) => w.key === x.weg))) fehler();
     max = x.nr;
     t.eintraege.push({ nr: x.nr, zeit: x.zeit, erfasst_am: x.erfasst_am, art: x.art, von: x.von || "", an: x.an || "", weg: x.weg ?? null,
@@ -200,7 +209,7 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5, 6, 7].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6, 7, 8].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
@@ -208,7 +217,8 @@ export function sicherungPruefen(roh) {
     if (d.schema <= 4) protokollRoh.push(...migriereV4zuV5(d.stamm, d.einsaetze));
     if (d.schema <= 5) protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
     if (d.schema <= 6) protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
+    if (d.schema <= 7) protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV8zuV9(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }

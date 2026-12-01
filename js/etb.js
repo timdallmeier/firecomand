@@ -4,6 +4,8 @@
 import { api } from "./api.js";
 import { ETB_ARTEN, ETB_WEGE } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
+import { merkeRolle, personKurz, rolleBinden, rolleFelder } from "./fuehrung.js";
+import { lagemeldungText } from "./lagemeldung.js";
 import { datumZeit, dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
 const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -246,41 +248,65 @@ function stelleDialog(ctx) {
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
 }
 
-// ---- Übergabe an einen neuen Bearbeiter --------------------------------------------
-export function uebergabeDialog(ctx, { nurName }) {
+// ---- Übergabe / Übernahme mit Briefing -------------------------------------------------
+// Wer übernimmt, sieht in einer Minute, was bisher passiert ist: aktuelle Lage (aus den Daten), letzte ETB-Einträge,
+// nicht informierte Stellen und die offenen Punkte der übergebenden Person.
+export async function uebergabeDialog(ctx, { nurName }) {
   const d = ctx.daten();
+  const e = d.einsatz;
+  let board;
+  try { board = await api.boardDaten(); } catch (err) { toast(err.message, "fehler"); return; }
+  const lageText = lagemeldungText(d, board, {});
   const offen = d.meldestellen.filter((m) => !m.kontakte.length).map((m) => m.name);
   const lage = [...d.etb.eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
+  const letzte = [...d.etb.eintraege].reverse().slice(0, 5);
+  // Vorgabe: Supervisor übergibt → Lagedienstführer (B IV); sonst gleiche Rolle wie bisher
+  const vorgabe = e.bearbeiter_rolle === "supervisor" || !e.bearbeiter_rolle ? { rolle: "ldf", funktion: "b4" }
+    : { rolle: e.bearbeiter_rolle, funktion: e.bearbeiter_funktion || "b3" };
+  const fname = (k) => ({ b3: "B III", b4: "B IV" }[k] || "");
   const sheet = dialog({
-    titel: "Einsatz übergeben",
-    sub: `Bisher: ${d.einsatz.bearbeiter || "—"}`,
+    titel: "Übergabe / Übernahme",
+    sub: `Bisher: ${personKurz(e)}`,
     koerper: `
       <div class="meldung fehler" data-meldung hidden></div>
-      <div class="feldgruppe"><label for="ue-name">Übernehmende Person *</label>
-        <input id="ue-name" maxlength="60" autocomplete="name" placeholder="Vor- und Nachname"></div>
-      <div class="block"><h4>Übergabe-Checkliste</h4>
+      <div class="block briefing"><h4>Briefing</h4>
+        <pre class="lm-vorschau">${esc(lageText)}</pre>
         <div class="ue-punkt ${offen.length ? "warn" : "ok"}"><b>Noch nicht informiert:</b> ${offen.length ? esc(offen.join(", ")) : "keine – alle Stellen informiert"}</div>
         <div class="ue-punkt ${lage ? "ok" : "warn"}"><b>Letzte Lagemeldung:</b> ${lage ? `Nr. ${lage.nr} um ${esc(uhr(lage.zeit))} Uhr` : "noch keine"}</div>
-        <div class="ue-punkt"><b>ETB:</b> ${d.etb.eintraege.length} Einträge</div>
+        <div class="ue-letzte"><b>Letzte Einträge im ETB</b>
+          ${letzte.map((x) => `<div><span class="zahl">${esc(uhr(x.zeit))}</span> ${esc(artName(x.art))}: ${esc(x.text.length > 140 ? `${x.text.slice(0, 139)}…` : x.text)}</div>`).join("") || "<div>keine</div>"}</div>
       </div>
-      <div class="feldgruppe"><label for="ue-punkte">Offene Punkte</label>
+      <div class="feldgruppe"><label for="ue-punkte">Offene Punkte (von ${esc(e.bearbeiter || "bisher")})</label>
         <textarea id="ue-punkte" maxlength="1000" rows="3" placeholder="Was muss die übernehmende Person wissen oder erledigen?"></textarea></div>
-      <p class="text-3" style="margin:0">Die Übergabe wird mit dieser Checkliste ins Einsatztagebuch geschrieben.</p>`,
-    fuss: `<button class="knopf knopf-flach" type="button" data-nurname>Nur Schreibweise des Namens korrigieren</button><span class="summe"></span>
+      <div class="feldgruppe"><label for="ue-name">Übernehmende Person *</label>
+        <input id="ue-name" maxlength="60" autocomplete="name" placeholder="Vor- und Nachname"></div>
+      ${rolleFelder(vorgabe, "ue")}
+      <p class="text-2" style="margin:0" data-zaehlung></p>`,
+    fuss: `<button class="knopf knopf-flach" type="button" data-nurname>Nur Schreibweise korrigieren</button><span class="summe"></span>
       <button class="knopf" type="button" data-schliessen>Abbrechen</button>
-      <button class="knopf knopf-primaer knopf-gross" type="button" data-ok>Übergeben</button>`,
+      <button class="knopf knopf-primaer knopf-gross" type="button" data-ok>Übernehmen</button>`,
   });
+  const reserve = d.cockpit.reserve;
+  const zaehlung = sheet.querySelector("[data-zaehlung]");
+  const zeigeZaehlung = (w) => {
+    const bleibt = e.bearbeiter_rolle === "supervisor" && w.rolle === "ldf";
+    zaehlung.textContent = `Zählung: übernehmende Person (${fname(w.funktion)}) ${reserve[w.funktion] > 0 ? "aus der Reserve auf Wache " : ""}in die Einsatzzentrale`
+      + `${e.bearbeiter_funktion ? (bleibt ? ` · ${e.bearbeiter} bleibt in der Einsatzzentrale gezählt` : ` · ${e.bearbeiter} wird nicht mehr gezählt`) : ""}. Alles wird im ETB festgehalten.`;
+  };
+  const rolle = rolleBinden(sheet, vorgabe, "ue", zeigeZaehlung);
+  zeigeZaehlung(vorgabe);
   const input = sheet.querySelector("#ue-name");
-  setTimeout(() => input.focus(), 60);
   sheet.querySelector("[data-nurname]").addEventListener("click", () => { dialogSchliessen(true); nurName(); });
   sheet.querySelector("[data-ok]").addEventListener("click", async () => {
     const me = sheet.querySelector("[data-meldung]");
-    if (!input.value.trim()) { me.textContent = "Bitte den Namen der übernehmenden Person eintragen."; me.hidden = false; return; }
+    if (!input.value.trim()) { me.textContent = "Bitte den Namen der übernehmenden Person eintragen."; me.hidden = false; input.focus(); return; }
     try {
-      const neu = await api.einsatzUebergeben({ name: input.value, offene_punkte: sheet.querySelector("#ue-punkte").value });
+      const w = rolle();
+      const neu = await api.einsatzUebergeben({ name: input.value, ...w, offene_punkte: sheet.querySelector("#ue-punkte").value, lage: lageText });
+      merkeRolle(w.rolle, w.funktion);
       dialogSchliessen(true);
       ctx.nachUebergabe(input.value.trim(), neu);
-      toast(`Einsatz übergeben an ${input.value.trim()}.`);
+      toast(w.rolle === "ldf" ? `${input.value.trim()} hat als Lagedienstführer übernommen.` : `Einsatz übergeben an ${input.value.trim()}.`);
     } catch (err) { me.textContent = err.message; me.hidden = false; }
   });
 }

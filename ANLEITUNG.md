@@ -1,4 +1,17 @@
-# FIRECOMMAND auf dem iPad – offline (Version 7)
+# FIRECOMMAND auf dem iPad – offline (Version 8)
+
+## Neu in Version 8 – Supervisor und Lagedienstführer
+
+* **Rolle und Funktion:** Beim Eröffnen wird neben dem Namen die Rolle (Supervisor EZ / Lagedienstführer) und die
+  Funktion (B III / B IV) gewählt – vorbelegt mit der letzten Auswahl (zu Beginn Supervisor EZ, B III).
+  Die Person zählt damit **automatisch** in der Zeile Einsatzzentrale und in der Ist-Stärke.
+* **Übergabe / Übernahme:** Name und Rolle stehen in der Einsatzleiste – antippen öffnet die Übergabe mit
+  **Briefing** (aktuelle Lage aus den Daten, nicht informierte Stellen, letzte Lagemeldung, letzte 5 ETB-Einträge,
+  offene Punkte). Vorgabe beim Supervisor: Übernahme durch Lagedienstführer, B IV.
+* **Zählung bei der Übernahme:** Der Lagedienstführer wird aus der „Reserve auf Wache“ (falls dort gezählt) in die
+  Einsatzzentrale umgebucht; der Supervisor bleibt gezählt. Bei anderen Übergaben scheidet die bisherige Person aus.
+* **Verlauf der Führung** mit Zeiten im Lagebericht; das Briefing steht vollständig im ETB.
+* Bestehende Einsätze erhalten keine erfundene Rolle („Rolle nicht angegeben“).
 
 ## Neu in Version 7 – „schnell, intuitiv, übersichtlich, auch nachts um 3“
 

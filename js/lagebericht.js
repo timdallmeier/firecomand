@@ -3,6 +3,7 @@
 
 import { api } from "./api.js";
 import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, staerkeText } from "./daten/struktur.js";
+import { personText } from "./fuehrung.js";
 import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
 import { datumZeit, dauer, dialog, esc, toast } from "./ui.js";
@@ -125,6 +126,8 @@ class Bericht {
   }
 }
 
+const uhrzeitKurz = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
 // ---- Abbild der Einsatzabschnitte (wie auf dem Whiteboard, für den Druck hell) ---------
 const kurz = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 const druckFarbe = (k) => (k === "weiss" || !k ? "#1f2933" : LINIENFARBEN.find((f) => f.key === k)?.wert || "#1f2933");
@@ -222,7 +225,8 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
     ["Status", e.status === "laufend" ? `laufend seit ${dauer(e.beginn)}` : `beendet ${datumZeit(e.ende)} Uhr (Dauer ${dauer(e.beginn, e.ende)})`],
     ["Startbestand", e.startbestand === "standarddaten" ? "Standarddaten übernommen" : "leer, manuell erfasst"],
     ...(e.bemerkung ? [["Bemerkung", e.bemerkung]] : []),
-    ["Einsatz bearbeitet von", e.bearbeiter || "nicht angegeben"],
+    ...(e.fuehrung?.length ? e.fuehrung.map((f, i) => [i === 0 ? "Führung" : "", `${personText(f)}: ${uhrzeitKurz(f.von)}–${f.bis ? uhrzeitKurz(f.bis) : "laufend"}`])
+      : [["Einsatz bearbeitet von", e.bearbeiter || "nicht angegeben"]]),
     ["Bericht erstellt von", bearbeiter || e.bearbeiter || "nicht angegeben"],
   ];
   for (const [l, v] of felder) {

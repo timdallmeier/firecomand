@@ -12,7 +12,7 @@
 
 import {
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
-  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
+  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ROLLEN, FUEHRUNGS_FUNKTIONEN, rolleName, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
   leererEinsatzstand,
 } from "./struktur.js";
@@ -20,7 +20,7 @@ import {
 export const MAX_MENGE = 1000000;
 const MAX_TEXT = { bearbeiter: 60, funkrufname: 40, bezeichnung: 60, standort: 120, bemerkungen: 1000, stichwort: 80, ort: 120, bemerkung: 500,
   name: 60, text: 300, label: 60, groesse: 60, fuehrungskraft: 60,
-  etb_text: 2000, etb_partner: 80, meldestelle: 60, durch: 60, notiz: 300, offene_punkte: 1000 };
+  etb_text: 4000, etb_partner: 80, meldestelle: 60, durch: 60, notiz: 300, offene_punkte: 1000 };
 
 export class FachFehler extends Error { constructor(m) { super(m); this.status = 400; } }
 export class NichtGefunden extends Error { constructor(m) { super(m); this.status = 404; } }
@@ -153,36 +153,114 @@ export function standarddatenAnwenden(stamm, einsatz, benutzer) {
 }
 
 /** Wer bearbeitet den Einsatz (Abfrage direkt nach dem Eröffnen, später änderbar). */
-export function einsatzBearbeiterSetzen(einsatz, name, benutzer) {
-  offen(einsatz);
-  const neu = text(name, "bearbeiter", true);
-  const alt = einsatz.bearbeiter || null;
-  if (alt === neu) return [];
-  einsatz.bearbeiter = neu;
-  etbAnhaengen(einsatz, { art: "information", text: alt ? `Bearbeiter gewechselt: ${alt} → ${neu}.` : `Einsatz wird bearbeitet von ${neu}.` }, neu, true);
-  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", alt ? "geaendert" : "erfasst", alt, neu, benutzerName(neu))]);
+// ---- Führung: Bearbeiter mit Rolle und Funktion ---------------------------------
+const personText = (name, rolle, funktion) => {
+  const zusatz = [rolleName(rolle), STAERKE_FUNKTIONEN.find((f) => f.key === funktion)?.name].filter(Boolean).join(", ");
+  return zusatz ? `${name} (${zusatz})` : name;
+};
+function rolleFunktionPruefen(rolle, funktion) {
+  if (rolle !== null && rolle !== undefined && !ROLLEN.some((r) => r.key === rolle)) throw new FachFehler("Ungültige Rolle.");
+  if (funktion !== null && funktion !== undefined && !FUEHRUNGS_FUNKTIONEN.includes(funktion)) throw new FachFehler("Funktion bitte als B III oder B IV angeben.");
+  return { rolle: rolle ?? null, funktion: funktion ?? null };
+}
+// Bearbeiter zählt in der Zeile Einsatzzentrale (ohne Fahrzeug) – protokolliert
+function ezZaehlen(einsatz, funktion, delta, grund, benutzer) {
+  if (!funktion) return [];
+  const ez = (einsatz.stand.einsatzzentrale ||= leereStaerke());
+  const alt = { ...ez };
+  if (ez[funktion] + delta < 0) return [];
+  ez[funktion] += delta;
+  return [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...ez } }, benutzer, grund)];
 }
 
 /**
- * Übergabe an einen neuen Bearbeiter. Hält im ETB fest: von wem an wen, welche Stellen noch nicht
- * informiert sind, wann die letzte Lagemeldung war und welche Punkte offen sind.
+ * Erster Bearbeiter (beim Eröffnen) – oder nur Korrektur der Schreibweise des Namens.
+ * Mit Funktion zählt die Person automatisch in der Einsatzzentrale.
  */
-export function einsatzUebergeben(einsatz, { name, offene_punkte }, benutzer) {
+export function einsatzBearbeiterSetzen(einsatz, name, benutzer, daten = {}) {
   offen(einsatz);
   const neu = text(name, "bearbeiter", true);
+  const alt = einsatz.bearbeiter || null;
+  const fuehrung = (einsatz.fuehrung ||= []);
+  if (alt) {                                   // nur Schreibweise korrigieren – Rolle/Funktion/Zählung bleiben
+    if (alt === neu) return [];
+    einsatz.bearbeiter = neu;
+    const letzte = fuehrung[fuehrung.length - 1];
+    if (letzte && letzte.name === alt) letzte.name = neu;
+    etbAnhaengen(einsatz, { art: "information", text: `Schreibweise des Bearbeiters korrigiert: ${alt} → ${neu}.` }, neu, true);
+    return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "geaendert", alt, neu, benutzerName(neu))]);
+  }
+  const { rolle, funktion } = rolleFunktionPruefen(daten.rolle, daten.funktion);
+  einsatz.bearbeiter = neu;
+  einsatz.bearbeiter_rolle = rolle;
+  einsatz.bearbeiter_funktion = funktion;
+  fuehrung.push({ name: neu, rolle, funktion, von: jetzt(), bis: null });
+  etbAnhaengen(einsatz, { art: "information", text: `Einsatz wird bearbeitet von ${personText(neu, rolle, funktion)}.` }, neu, true);
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "erfasst", null, personText(neu, rolle, funktion), neu),
+    ...ezZaehlen(einsatz, funktion, 1, "bearbeiter", neu)]);
+}
+
+/**
+ * Übergabe / Übernahme. Schreibt ein Briefing ins ETB (Lage, letzte Lagemeldung, nicht informierte Stellen,
+ * offene Punkte) und bucht die Zählung um:
+ *  – Die übernehmende Person kommt aus der Reserve auf Wache (falls dort gezählt) in die Einsatzzentrale.
+ *  – Übernimmt ein Lagedienstführer vom Supervisor, bleibt der Supervisor gezählt (er sitzt weiter in der EZ);
+ *    sonst scheidet die bisherige Person aus der Zählung aus.
+ */
+export function einsatzUebergeben(einsatz, d, benutzer) {
+  offen(einsatz);
+  const neu = text(d?.name, "bearbeiter", true);
   const alt = einsatz.bearbeiter || benutzerName(benutzer);
   if (alt === neu) throw new FachFehler("Bitte den Namen der übernehmenden Person eintragen.");
-  const punkte = text(offene_punkte ?? "", "offene_punkte");
+  const { rolle, funktion } = rolleFunktionPruefen(d.rolle, d.funktion);
+  const punkte = text(d.offene_punkte ?? "", "offene_punkte");
+  const lage = text(d.lage ?? "", "etb_text");
   const t = etbVon(einsatz);
   const offenStellen = meldeVon(einsatz).liste.filter((m) => !m.kontakte.length).map((m) => m.name);
   const letzteLage = [...t.eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
+  const altRolle = einsatz.bearbeiter_rolle || null;
+  const altFunktion = einsatz.bearbeiter_funktion || null;
+  const zeit = jetzt();
+  const p = [];
+
+  // Zählung umbuchen
+  let ausReserve = false;
+  if (funktion) {
+    const kat = kategorie(`kraefte_${funktion}`);
+    const m = mengen(einsatz, kat.key);
+    if (m.auf_wache > 0) {
+      einsatz.stand.bestand[kat.key] ||= {};
+      einsatz.stand.bestand[kat.key].auf_wache = { menge: m.auf_wache - 1, am: zeit, von: neu };
+      p.push(katEintrag(einsatz, kat, "menge:auf_wache", "umgebucht", m.auf_wache, m.auf_wache - 1, neu, "uebernahme"));
+      ausReserve = true;
+    }
+    p.push(...ezZaehlen(einsatz, funktion, 1, "uebernahme", neu));
+  }
+  const bleibt = altRolle === "supervisor" && rolle === "ldf";
+  if (!bleibt) p.push(...ezZaehlen(einsatz, altFunktion, -1, "uebergabe", neu));
+
+  // Verlauf der Führung
+  const fuehrung = (einsatz.fuehrung ||= []);
+  const letzte = fuehrung[fuehrung.length - 1];
+  if (letzte && !letzte.bis) letzte.bis = zeit;
+  fuehrung.push({ name: neu, rolle, funktion, von: zeit, bis: null });
   einsatz.bearbeiter = neu;
-  etbAnhaengen(einsatz, { art: "information", von: alt || "", an: neu, text: [
-    `Übergabe von ${alt || "—"} an ${neu}.`,
+  einsatz.bearbeiter_rolle = rolle;
+  einsatz.bearbeiter_funktion = funktion;
+
+  const altText = personText(alt || "—", altRolle, altFunktion);
+  const neuText = personText(neu, rolle, funktion);
+  const kopf = rolle === "ldf" && altRolle !== "ldf" ? `Übernahme durch Lagedienstführer ${neuText} von ${altText}.` : `Übergabe von ${altText} an ${neuText}.`;
+  const zaehlung = funktion ? `Zählung: ${neu} ${ausReserve ? "aus Reserve auf Wache " : ""}in die Einsatzzentrale${bleibt ? `, ${alt} bleibt in der Einsatzzentrale gezählt` : altFunktion ? `, ${alt} nicht mehr gezählt` : ""}.` : "";
+  etbAnhaengen(einsatz, { art: "information", von: alt || "", an: neu, zeit, text: [
+    kopf,
     `Noch nicht informiert: ${offenStellen.length ? offenStellen.join(", ") : "keine"}.`,
     `Letzte Lagemeldung: ${letzteLage ? `Nr. ${letzteLage.nr} um ${uhrzeit(letzteLage.zeit)} Uhr` : "keine"}.`,
-    `Offene Punkte: ${punkte.replace(/[.\s]+$/, "") || "keine angegeben"}.`].join(" ") }, neu, true);
-  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "uebergeben", alt, neu, neu)]);
+    `Offene Punkte: ${punkte.replace(/[.\s]+$/, "") || "keine angegeben"}.`,
+    zaehlung,
+    lage ? `\nLage zum Zeitpunkt der Übernahme:\n${lage}` : "",
+  ].filter(Boolean).join(" ").replace(/ \n/g, "\n") }, neu, true);
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "uebergeben", altText, neuText, neu), ...p]);
 }
 
 // ---- Einsatztagebuch (ETB) ----------------------------------------------------
@@ -329,6 +407,8 @@ export function einsatzBeenden(stamm, einsatz, benutzer) {
   const ende = jetzt();
   etbAnhaengen(einsatz, { art: "information", text: "Einsatz beendet. Einsatztagebuch abgeschlossen.", zeit: ende }, benutzer, true);
   etbVon(einsatz).abgeschlossen = { zeit: ende, von: benutzer || einsatz.bearbeiter || null };
+  const fl = (einsatz.fuehrung ||= []);
+  if (fl.length && !fl[fl.length - 1].bis) fl[fl.length - 1].bis = ende;
   einsatz.status = "beendet";
   einsatz.ende = ende;
   einsatz.beendet_von = benutzer;

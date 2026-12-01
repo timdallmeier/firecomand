@@ -20,6 +20,7 @@ const FELD = {
 const SONDER = { system: "System", einsatz: "Einsatz", einsatzabschnitte: "Einsatzabschnitte",
   einsatzzentrale: "Einsatzzentrale", fact24: "FACT24", etb: "Einsatztagebuch", meldeliste: "Meldeliste",
   kraefte: "Kräfte (alt)", kraftstoff: "Kraftstoff (alt)", schlaeuche: "Schläuche und Armaturen (alt)", verpflegung: "Verpflegung (alt)" };
+const QUELLE = { bearbeiter: "automatisch (Bearbeiter gezählt)", uebernahme: "automatisch (Übernahme)", uebergabe: "automatisch (Übergabe)" };
 const FELDWERT = { gesamt: "Gesamtbestand", abkommandiert: "Abkommandiert", bestand: "Bestand" };
 
 /** Liefert eine Funktion, die einen Eintrag in { was, aktion, aenderungen[], wer, zeit } übersetzt. */
@@ -83,7 +84,7 @@ export function protokollFormatierer(daten, { absolut = false } = {}) {
       was: `${kat[e.kategorie_key] || SONDER[e.kategorie_key] || e.kategorie_key}${z ? ` · ${z}` : ""}`,
       aktion: AKTION[e.aktion] || e.aktion,
       aenderungen,
-      wer: `${e.benutzer || "Bearbeiter nicht angegeben"}${e.quelle && e.quelle !== "manuell" ? ` · Quelle: ${e.quelle}` : ""}`,
+      wer: `${e.benutzer || "Bearbeiter nicht angegeben"}${e.quelle && e.quelle !== "manuell" ? ` · ${QUELLE[e.quelle] || `Quelle: ${e.quelle}`}` : ""}`,
     };
   };
 }

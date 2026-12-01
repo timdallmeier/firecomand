@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -202,6 +202,14 @@ export function leererEinsatzstand() {
     fact24: [],                              // Zeitpunkte „FACT24 ausgelöst“
   };
 }
+
+// Führung des Einsatzes: Rolle und Funktion der bearbeitenden Person (eine Ansicht, nur Kennzeichnung)
+export const ROLLEN = [
+  { key: "supervisor", name: "Supervisor EZ" },
+  { key: "ldf", name: "Lagedienstführer" },
+];
+export const FUEHRUNGS_FUNKTIONEN = ["b3", "b4"];     // Schlüssel aus STAERKE_FUNKTIONEN
+export const rolleName = (k) => ROLLEN.find((r) => r.key === k)?.name || null;
 
 // Status, die als „im Einsatz“ in die Ist-Stärke zählen
 export const STATUS_IM_EINSATZ = [3, 4];
