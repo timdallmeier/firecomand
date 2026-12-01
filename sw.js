@@ -2,7 +2,7 @@
 // FIRECOMMAND nach dem ersten Laden ohne Netz startet.
 // Bei einer neuen Version VERSION erhöhen.
 
-const VERSION = "firecommand-ipad-19";
+const VERSION = "firecommand-ipad-20";
 const DATEIEN = [
   "./",
   "./index.html",

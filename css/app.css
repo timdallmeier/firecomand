@@ -942,3 +942,10 @@ body.im-einsatz .inhalt { padding-top: 0; gap: 18px; }
   .einsatzleiste.schmal .el-aktionen .knopf[data-aktion="lagemeldung"] { display: none; }
   .einsatzleiste.schmal .el-sub { display: flex; }
 }
+/* Version 8.2: Abstand zur iPad-Statusleiste (Uhrzeit, Datum, Akku) überall gleich.
+   „app-modus“ setzt app.js, wenn FIRECOMMAND vom Home-Bildschirm läuft (Statusleiste liegt dann über der Seite). */
+:root { --oben: calc(env(safe-area-inset-top, 0px) + 12px); }
+html.app-modus { --oben: max(calc(env(safe-area-inset-top, 24px) + 34px), 62px); }
+.einsatzleiste.schmal { padding-top: var(--oben); }
+html.app-modus .kopf { padding-top: var(--oben); }
+body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: Kopf mit Abstand bleibt sichtbar */

@@ -37,6 +37,11 @@ import { zeigeBereitstellungsraeume, zeigeListe, zeigeNeuArt, zeigeNeuFormular, 
 import { datumZeit, dauer, dialog, dialogOffen, dialogSchliessen, esc, toast, zeitpunkt } from "./ui.js";
 
 const SICHERUNG_ERINNERN_TAGE = 7;
+// Läuft FIRECOMMAND als App vom Home-Bildschirm, liegt die iPad-Statusleiste über der Seite → mehr Abstand oben
+if (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches) {
+  document.documentElement.classList.add("app-modus");
+}
+
 const zustand = { daten: null, einsatzId: null, ansicht: null, board: null, bearbeiterFragen: null };
 const main = () => document.getElementById("inhalt");
 
@@ -478,7 +483,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "8.1";
+const APP_VERSION = "8.2";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",
