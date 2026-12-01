@@ -8,15 +8,17 @@ const AKTION = {
   geloescht: "aus Fahrzeugliste entfernt", status: "Status geändert", bestaetigt: "Bestand 0 bestätigt",
   wiederhergestellt: "Sicherung wiederhergestellt", beendet: "beendet", lagebericht: "Lagebericht erzeugt",
   abkommandiert: "abkommandiert", freigegeben: "freigegeben", zugeordnet: "zugeordnet",
-  zuordnung_aufgehoben: "Zuordnung aufgehoben", einsatz_geloescht: "Einsatz endgültig gelöscht", verworfen: "bei Umstellung entfernt (nicht übertragbar)",
+  zuordnung_aufgehoben: "Zuordnung aufgehoben", einsatz_geloescht: "Einsatz endgültig gelöscht", ausgeloest: "ausgelöst",
+  etb_eintrag: "ETB-Eintrag", etb_berichtigt: "ETB-Berichtigung", informiert: "informiert", uebergeben: "übergeben", verworfen: "bei Umstellung entfernt (nicht übertragbar)",
 };
 const FELD = {
   status: "Status", besatzung: "Besatzung", staerke: "Stärke", funkrufname: "Funkrufname",
   kennung: "Kennung", bezeichnung: "Bezeichnung", status_key: "Status", standort: "Standort", bemerkungen: "Bemerkungen",
   nummer: "Nr.", art: "Art", stichwort: "Stichwort", ort: "Ort", bemerkung: "Bemerkung",
-  name: "Bezeichnung", fuehrungskraft: "Führungskraft", zeichen: "Zeichen", beschriftung: "Beschriftung", verbindungen: "Verbindungen",
+  name: "Bezeichnung", fuehrungskraft: "Führungskraft", sollstaerke: "Sollstärke", zeichen: "Zeichen", beschriftung: "Beschriftung", verbindungen: "Verbindungen",
 };
 const SONDER = { system: "System", einsatz: "Einsatz", einsatzabschnitte: "Einsatzabschnitte",
+  einsatzzentrale: "Einsatzzentrale", fact24: "FACT24", etb: "Einsatztagebuch", meldeliste: "Meldeliste",
   kraefte: "Kräfte (alt)", kraftstoff: "Kraftstoff (alt)", schlaeuche: "Schläuche und Armaturen (alt)", verpflegung: "Verpflegung (alt)" };
 const FELDWERT = { gesamt: "Gesamtbestand", abkommandiert: "Abkommandiert", bestand: "Bestand" };
 
@@ -33,6 +35,7 @@ export function protokollFormatierer(daten, { absolut = false } = {}) {
     }
     for (const s of b.status) status[`${b.key}:${s.key}`] = s.name;
   }
+  status["kraefte:im_einsatz"] = "Im Einsatz (Spalte entfallen)";
   const sName = (bereich, key) => status[`${bereich}:${key}`] || key;
   const wert = (roh) => {
     if (roh === null || roh === undefined) return "nicht erfasst";

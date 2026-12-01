@@ -10,27 +10,20 @@ const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit"
 /** Baut den Text der Lagemeldung. eigene = { lage, massnahmen, nachforderungen } */
 export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString()) {
   const e = d.einsatz;
-  const kr = d.bereiche.find((b) => b.key === "kraefte");
-  const g = kr?.gruppen[0];
   const zeilen = [`Lagemeldung ${uhr(zeit)} Uhr – Einsatz ${e.nummer} · ${e.stichwort} · ${e.ort}`];
   if (eigene.lage?.trim()) zeilen.push(`Lage: ${eigene.lage.trim()}`);
   if (eigene.massnahmen?.trim()) zeilen.push(`Maßnahmen: ${eigene.massnahmen.trim()}`);
 
-  // Kräfte je Status als Stärke B IV / B III / B I / Gesamt
-  if (!g || g.gesamt === null) zeilen.push("Kräfte: nicht erfasst");
-  else {
-    const teile = kr.status.map((s) => {
-      const st = Object.fromEntries(kr.kategorien.map((k) => [k.key, k.mengen[s.key] || 0]));
-      const sum = Object.values(st).reduce((a, b) => a + b, 0);
-      return sum ? `${s.name} ${staerkeText(st)}` : null;
-    }).filter(Boolean);
-    zeilen.push(`Kräfte (B IV/B III/B I/Gesamt): ${teile.join(" · ") || "0"}`);
+  // Ist-Stärke (Fahrzeuge Status 3/4 + Einsatzzentrale) und Nachalarmierung
+  const c = d.cockpit;
+  const sum = (x) => x.b4 + x.b3 + x.b1;
+  zeilen.push(`Ist-Stärke im Einsatz (B IV/B III/B I/Gesamt): ${staerkeText(c.ist)}`);
+  if (sum(c.reserve) || sum(c.auf_anmarsch) || sum(c.nachalarmiert)) {
+    zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · auf Anmarsch ${staerkeText(c.auf_anmarsch)} · nachalarmiert ${staerkeText(c.nachalarmiert)}`);
   }
-
-  // Fahrzeuge im Einsatz (Status 4) mit Abschnitt
-  const abName = (id) => board.board.abschnitte.find((a) => a.id === id)?.name;
-  const fz = board.fahrzeuge;
-  zeilen.push(`Fahrzeuge im Einsatz (Status 4): ${fz.length ? fz.map((f) => `${f.bezeichnung}${abName(f.abschnitt_id) ? ` (${abName(f.abschnitt_id)})` : ""}`).join(", ") : "keine"}`);
+  // Fahrzeuge im Einsatz (Status 3 und 4) mit Abschnitt – wie im Cockpit
+  const fz = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);
+  zeilen.push(`Fahrzeuge Status 3/4: ${fz.length ? fz.map((f) => `${f.bezeichnung} (S${f.status}${f.abschnitt_name ? `, ${f.abschnitt_name}` : ""})`).join(", ") : "keine"}`);
 
   // Abschnitte mit Führungskraft
   if (d.abschnitte.liste.length) {

@@ -192,3 +192,27 @@ export function migriereV6zuV7(stamm, einsaetze) {
   stamm.schema = 7;
   return [];
 }
+
+/**
+ * Schema 7 → 8: Der Kräfte-Block bildet nur noch die Nachalarmierung ab (nachalarmiert, auf Anmarsch,
+ * Reserve auf Wache). Werte der entfallenen Spalte „Im Einsatz“ werden als „verworfen“ protokolliert –
+ * Kräfte im Einsatz zählen künftig über die Stärke ihrer Fahrzeuge. Neu: Einsatzzentrale, FACT24, Sollstärke.
+ */
+export function migriereV7zuV8(stamm, einsaetze) {
+  const eintraege = [];
+  const zeit = jetzt();
+  for (const e of einsaetze) {
+    for (const k of ["kraefte_b4", "kraefte_b3", "kraefte_b1"]) {
+      const b = e.stand?.bestand?.[k];
+      if (!b || !b.im_einsatz) continue;
+      eintraege.push({ einsatz_id: e.id, zeitpunkt: zeit, bereich: "kraefte", kategorie_key: k, ziel: "menge:im_einsatz",
+        aktion: "verworfen", alter_wert: JSON.stringify(b.im_einsatz.menge ?? null), neuer_wert: null, benutzer: null, quelle: "migration 8" });
+      delete b.im_einsatz;
+    }
+    e.stand.einsatzzentrale ||= { b4: 0, b3: 0, b1: 0 };
+    e.stand.fact24 ||= [];
+  }
+  for (const o of stamm.objekte || []) if (o.sollstaerke === undefined) o.sollstaerke = null;
+  stamm.schema = 8;
+  return eintraege;
+}

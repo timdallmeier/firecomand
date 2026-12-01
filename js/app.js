@@ -12,6 +12,7 @@
 //   #/einsatz/<id>/abrollbehaelter  Abrollbehälterübersicht
 //   #/einsatz/<id>/atemschutz   Atemschutz (Pressluftatmer, Masken, CSA)
 //   #/einsatz/<id>/etb          Einsatztagebuch mit Meldeliste
+//   #/einsatz/<id>/nachalarmierung  Nachalarmierung (FACT24) und Einsatzzentrale
 //   #/einsatz/<id>/nachschub    Nachschub (Kraftstoff, PSA, Schaummittel, Schläuche, Verpflegung, Ölbindemittel)
 //   #/bereitstellungsraeume     Bereitstellungsräume (vorbereitet, folgt)
 
@@ -19,10 +20,11 @@ import { api, setzeBearbeiter, setzeEinsatz } from "./api.js";
 import { oeffneBestand, zeigeAtemschutz } from "./atemschutz.js";
 import { oeffneAnzahl, oeffneVorrat } from "./bestaende.js";
 import { zeigeBoard } from "./board.js";
-import { renderDashboard } from "./dashboard.js";
 import { zeigeNachschub } from "./nachschub.js";
 import { etbDialog, uebergabeDialog, zeigeEtb } from "./etb.js";
 import { oeffneLagemeldung } from "./lagemeldung.js";
+import { zeigeCockpit } from "./cockpit.js";
+import { zeigeNachalarmierung } from "./nachalarmierung.js";
 import { icon } from "./symbole.js";
 import { zeigeFlaechenlage } from "./flaechenlage.js";
 import { oeffneLagebericht } from "./lagebericht.js";
@@ -128,7 +130,11 @@ async function zeigeSicherungsHinweis(hatDaten) {
   const band = document.getElementById("hinweisband");
   const info = await api.stammInfo().catch(() => null);
   const alter = info?.letzte_sicherung ? (Date.now() - new Date(info.letzte_sicherung)) / 864e5 : Infinity;
-  if (!hatDaten || alter < SICHERUNG_ERINNERN_TAGE) { band.hidden = true; return; }
+  zustand.sicherungFaellig = hatDaten && alter >= SICHERUNG_ERINNERN_TAGE
+    ? (info?.letzte_sicherung ? `Letzte Sicherung vor ${Math.floor(alter)} Tagen` : "Noch keine Sicherung") : null;
+  const punkt = document.querySelector("[data-aktion=sicherung]");
+  if (punkt) punkt.hidden = !zustand.sicherungFaellig;
+  if (!hatDaten || alter < SICHERUNG_ERINNERN_TAGE || zustand.einsatzId !== null) { band.hidden = true; return; }
   band.innerHTML = `<span>${info?.letzte_sicherung ? `Letzte Sicherung vor ${Math.floor(alter)} Tagen.` : "Es gibt noch keine Sicherung."}
     Die Daten liegen nur auf diesem Gerät.</span><button class="knopf" type="button" data-sichern>Jetzt sichern</button>`;
   band.hidden = false;
@@ -139,66 +145,64 @@ function einsatzLeiste(d) {
   const e = d.einsatz;
   const laufend = e.status === "laufend";
   return `
-    <div class="einsatzleiste ${laufend ? "laufend" : "beendet"}">
+    <div class="einsatzleiste schmal ${laufend ? "laufend" : "beendet"}">
       <a class="zurueck" href="${zurueckZiel(e)}" aria-label="Zurück">←</a>
       <div class="el-info">
         <div class="el-titel"><span class="zahl">${esc(e.nummer)}</span> · ${esc(e.stichwort)}</div>
-        <div class="el-sub">${esc(e.ort)} · ${esc(e.art_name)} · Beginn ${esc(datumZeit(e.beginn))}
-          ${laufend ? `· <b class="laufend-text">laufend seit ${esc(dauer(e.beginn))}</b>` : `· beendet ${esc(datumZeit(e.ende))}`}</div>
+        <div class="el-sub">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}
+          · ${esc(e.bearbeiter || "kein Bearbeiter")}</div>
       </div>
+      <button class="sicherungs-punkt" type="button" data-aktion="sicherung" title="${esc(zustand.sicherungFaellig || "")} – jetzt sichern"
+        aria-label="Sicherung fällig" ${zustand.sicherungFaellig ? "" : "hidden"}></button>
       <div class="el-aktionen">
-        ${laufend ? `<button class="knopf knopf-etb" type="button" data-aktion="etb-neu" title="Neuer Eintrag im Einsatztagebuch">+ ETB</button>
-          <button class="knopf" type="button" data-aktion="lagemeldung">Lagemeldung</button>
-          <button class="knopf" type="button" data-aktion="bearbeiter" title="Einsatz übergeben">Bearbeiter: ${esc(e.bearbeiter || "–")}</button>` : ""}
-        <button class="knopf" type="button" data-aktion="protokoll">Protokoll</button>
-        <button class="knopf knopf-primaer" type="button" data-aktion="lagebericht">Lagebericht erzeugen</button>
-        ${laufend ? `<button class="knopf knopf-gefahr" type="button" data-aktion="beenden">Einsatz beenden</button>` : ""}
+        ${laufend ? `<button class="knopf knopf-etb" type="button" data-aktion="etb-neu">+ ETB</button>
+          <button class="knopf" type="button" data-aktion="lagemeldung">Lagemeldung</button>` : ""}
+        <button class="knopf" type="button" data-aktion="mehr" aria-haspopup="dialog">Mehr ▾</button>
       </div>
     </div>
     ${laufend ? "" : `<p class="meldung info nurlesen">Dieser Einsatz ist beendet. Die Daten sind nur noch zur Ansicht – Lagebericht und Protokoll stehen weiter zur Verfügung.</p>`}`;
 }
 
+// „Mehr“: seltenere Aktionen, „Einsatz beenden“ abgesetzt ganz unten
+function oeffneMehr() {
+  const e = zustand.daten.einsatz;
+  const laufend = e.status === "laufend";
+  const sheet = dialog({
+    titel: "Weitere Aktionen",
+    sub: `${e.nummer} · ${e.stichwort}`,
+    koerper: `<div class="mehr-liste">
+      ${laufend ? `<button class="knopf knopf-gross" type="button" data-m="bearbeiter">Bearbeiter / Übergabe <span>${esc(e.bearbeiter || "–")}</span></button>` : ""}
+      <button class="knopf knopf-gross" type="button" data-m="lagebericht">Lagebericht erzeugen</button>
+      <button class="knopf knopf-gross" type="button" data-m="protokoll">Änderungsprotokoll</button>
+      <button class="knopf knopf-gross" type="button" data-m="sicherung">Sicherung ${zustand.sicherungFaellig ? `<span class="warn-text">${esc(zustand.sicherungFaellig)}</span>` : ""}</button>
+      ${laufend ? `<hr><button class="knopf knopf-gross knopf-gefahr" type="button" data-m="beenden">Einsatz beenden</button>` : ""}
+    </div>`,
+    fuss: `<span class="summe"></span><button class="knopf" type="button" data-schliessen>Schließen</button>`,
+  });
+  sheet.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
+    dialogSchliessen(true);
+    setTimeout(() => leistenAktion(b.dataset.m), 30);
+  }));
+}
+
+function leistenAktion(a) {
+  if (a === "mehr") return oeffneMehr();
+  if (a === "protokoll") return oeffneProtokoll(zustand.daten);
+  if (a === "bearbeiter") return zustand.daten.einsatz.bearbeiter ? uebergabeDialog(ctx, { nurName: () => einsatzBearbeiterDialog() }) : einsatzBearbeiterDialog();
+  if (a === "etb-neu") return etbDialog(ctx);
+  if (a === "lagemeldung") return oeffneLagemeldung(ctx);
+  if (a === "lagebericht") return oeffneLagebericht(ctx);
+  if (a === "beenden") return oeffneBeenden();
+  if (a === "sicherung") return oeffneSicherung({ neuLaden: async () => { await neuLaden(); await zeigeSicherungsHinweis(true); darstellen(); }, nachImport: () => navigieren() });
+}
+
 // Zurück: Unterseiten der Ressourcen → Ressourcen → Einsatzübersicht → Start
 function zurueckZiel(e) {
   if (zustand.ansicht === "hub") return "#/";
-  if (["fahrzeuge", "abrollbehaelter", "atemschutz", "nachschub"].includes(zustand.ansicht)) return `#/einsatz/${e.id}/ressourcen`;
   return `#/einsatz/${e.id}`;
 }
 
 function nurLesen() { return zustand.daten?.einsatz.status !== "laufend"; }
-
-// Einsatzübersicht: drei Kacheln
-function einsatzHub(d) {
-  const e = d.einsatz;
-  const ab = d.abschnitte;
-  const kr = d.bereiche[0].gruppen[0];
-  return `
-    <section class="hub">
-      <a class="hubkachel" href="#/einsatz/${e.id}/ressourcen">
-        <span class="hub-icon">${icon("fahrzeug", 30)}</span>
-        <span class="hub-titel">Kräfte und Einsatzmittel</span>
-        <span class="hub-text">${kr.gesamt === null ? "Kräfte noch nicht erfasst" : `Stärke ${d.bereiche[0].kategorien.map((k) => k.gesamt ?? "—").join(" / ")} / ${kr.gesamt}`}
-          · ${d.erfassung.gruppen_vollstaendig}/${d.erfassung.gruppen_gesamt} Bereiche vollständig</span>
-      </a>
-      <a class="hubkachel" href="#/einsatz/${e.id}/abschnitte">
-        <span class="hub-icon">${icon("abschnitte", 30)}</span>
-        <span class="hub-titel">Einsatzabschnitte</span>
-        <span class="hub-text">${ab.anzahl ? `${ab.anzahl} ${ab.anzahl === 1 ? "Abschnitt" : "Abschnitte"} · ${ab.zugeordnet} Fahrzeuge zugeordnet` : "Einsatzstellenstruktur auf dem Whiteboard aufbauen"}</span>
-      </a>
-      <a class="hubkachel" href="#/einsatz/${e.id}/etb">
-        <span class="hub-icon">${icon("etb", 30)}</span>
-        <span class="hub-titel">Einsatztagebuch</span>
-        <span class="hub-text">${d.etb.eintraege.length} ${d.etb.eintraege.length === 1 ? "Eintrag" : "Einträge"}${d.meldestellen.length
-          ? ` · ${d.meldestellen.filter((m) => m.kontakte.length).length} von ${d.meldestellen.length} Stellen informiert` : ""}</span>
-      </a>
-      <div class="hubkachel gesperrt" aria-disabled="true">
-        <span class="badge folgt">folgt</span>
-        <span class="hub-icon">${icon("lagebild", 30)}</span>
-        <span class="hub-titel">Lagebild</span>
-        <span class="hub-text">Folgt – wird in einer späteren Version ergänzt</span>
-      </div>
-    </section>`;
-}
 
 async function darstellen() {
   const d = zustand.daten;
@@ -218,15 +222,15 @@ async function darstellen() {
     zeigeNachschub(m, ctx);
   } else if (zustand.ansicht === "etb") {
     zeigeEtb(m, ctx);
-  } else if (zustand.ansicht === "hub") {
-    m.innerHTML = einsatzLeiste(d) + einsatzHub(d);
+  } else if (zustand.ansicht === "nachalarmierung") {
+    zeigeNachalarmierung(m, ctx);
   } else if (d.einsatz.art === "flaeche") {
     m.innerHTML = einsatzLeiste(d);
     const platz = document.createElement("div");
     m.appendChild(platz);
     zeigeFlaechenlage(platz, d);
   } else {
-    m.innerHTML = einsatzLeiste(d) + renderDashboard(d, { nurLesen: nurLesen() });
+    zeigeCockpit(m, ctx);
   }
   window.scrollTo(0, scroll);
   zeigeKopf();
@@ -353,6 +357,32 @@ const ctx = {
 };
 
 // ---- Navigation ---------------------------------------------------------
+// Bildschirm bleibt an, solange ein laufender Einsatz offen ist (iPad sperrt sonst nach kurzer Zeit)
+let bildschirmSperre = null;
+async function bildschirmAn(an) {
+  try {
+    if (an && !bildschirmSperre && "wakeLock" in navigator && document.visibilityState === "visible") {
+      bildschirmSperre = await navigator.wakeLock.request("screen");
+      bildschirmSperre.addEventListener("release", () => { bildschirmSperre = null; });
+    } else if (!an && bildschirmSperre) {
+      const s = bildschirmSperre;
+      bildschirmSperre = null;
+      await s.release();
+    }
+  } catch { bildschirmSperre = null; }
+}
+const einsatzLaeuft = () => zustand.einsatzId !== null && zustand.daten?.einsatz.status === "laufend";
+
+// Neuer Einsatz: Bearbeiter gleich mit eintragen – keine zweite Abfrage
+async function nachAnlegen(e, name) {
+  bearbeiter = name;
+  speichereBearbeiter(bearbeiter);
+  setzeBearbeiter(bearbeiter);
+  setzeEinsatz(e.id);
+  await api.einsatzBearbeiter(name);
+  toast(`Einsatz ${e.nummer} eröffnet.`);
+  location.hash = `#/einsatz/${e.id}`;
+}
 async function oeffneEinsatz(id) {
   zustand.bearbeiterFragen = id;      // neu eröffnet: gleich nach dem Bearbeiter fragen
   location.hash = `#/einsatz/${id}`;
@@ -367,13 +397,16 @@ async function navigieren() {
   setzeBearbeiter(bearbeiter);
   if (zustand.board) { zustand.board.beenden(); zustand.board = null; }
   document.body.classList.remove("board-modus");
+  document.body.classList.toggle("im-einsatz", teile[0] === "einsatz");
   setzeEinsatz(null);
   window.scrollTo(0, 0);
   try {
     if (teile[0] === "einsatz" && /^\d+$/.test(teile[1] || "")) {
       zustand.einsatzId = Number(teile[1]);
       zustand.ansicht = { ressourcen: "ressourcen", abschnitte: "abschnitte", fahrzeuge: "fahrzeuge",
-        abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub", etb: "etb" }[teile[2]] || "hub";
+        abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub", etb: "etb",
+        nachalarmierung: "nachalarmierung" }[teile[2]] || "hub";
+      if (zustand.ansicht === "ressourcen") { location.replace(`#/einsatz/${zustand.einsatzId}`); return; }
       setzeEinsatz(zustand.einsatzId);
       if (zustand.ansicht === "abschnitte") {
         zustand.daten = await api.uebersicht();
@@ -382,14 +415,17 @@ async function navigieren() {
           zustand.daten = await api.uebersicht(); zeigeKopf();
         } });
         zeigeKopf();
+        bildschirmAn(einsatzLaeuft());
         return;
       }
       await neuLaden();
-      zeigeSicherungsHinweis(true);
+      await zeigeSicherungsHinweis(true);
+      bildschirmAn(einsatzLaeuft());
       return;
     }
+    bildschirmAn(false);
     if (teile[0] === "bereitstellungsraeume") await zeigeBereitstellungsraeume(main());
-    else if (teile[0] === "neu" && teile[1]) await zeigeNeuFormular(main(), teile[1], { oeffneEinsatz });
+    else if (teile[0] === "neu" && teile[1]) await zeigeNeuFormular(main(), teile[1], { nachAnlegen, bearbeiter });
     else if (teile[0] === "neu") zeigeNeuArt(main());
     else if (teile[0] === "einsaetze") await zeigeListe(main(), { neuZeigen: zeigeKopf });
     else {
@@ -407,14 +443,7 @@ async function navigieren() {
 document.getElementById("inhalt").addEventListener("click", async (e) => {
   const aktion = e.target.closest("[data-aktion]");
   if (aktion) {
-    if (aktion.dataset.aktion === "protokoll") return oeffneProtokoll(zustand.daten);
-    if (aktion.dataset.aktion === "bearbeiter") {
-      return zustand.daten.einsatz.bearbeiter ? uebergabeDialog(ctx, { nurName: () => einsatzBearbeiterDialog() }) : einsatzBearbeiterDialog();
-    }
-    if (aktion.dataset.aktion === "etb-neu") return etbDialog(ctx);
-    if (aktion.dataset.aktion === "lagemeldung") return oeffneLagemeldung(ctx);
-    if (aktion.dataset.aktion === "lagebericht") return oeffneLagebericht(ctx);
-    if (aktion.dataset.aktion === "beenden") return oeffneBeenden();
+    return leistenAktion(aktion.dataset.aktion);
   }
   if (zustand.einsatzId === null) return;
   const schnell = e.target.closest("[data-schnell]");
@@ -443,7 +472,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",
@@ -473,9 +502,11 @@ document.getElementById("hinweisband").addEventListener("click", (e) => {
 window.addEventListener("hashchange", navigieren);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !dialogOffen() && zustand.einsatzId !== null && zustand.ansicht !== "abschnitte") neuLaden();
+  if (!document.hidden) bildschirmAn(einsatzLaeuft());
 });
 document.addEventListener("dialog-geschlossen", () => {
   if (zustand.daten && !["abschnitte", "fahrzeuge", "abrollbehaelter", "atemschutz"].includes(zustand.ansicht)) darstellen();
+  if (zustand.daten && !einsatzLaeuft()) bildschirmAn(false);
 });
 
 // Offline-Fähigkeit: Programmdateien auf dem Gerät vorhalten

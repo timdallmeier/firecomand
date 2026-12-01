@@ -12,7 +12,7 @@
 
 import {
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
-  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
+  LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
   leererEinsatzstand,
 } from "./struktur.js";
@@ -71,6 +71,8 @@ function offen(einsatz) {
 
 function mengen(einsatz, katKey) {
   const m = {};
+  // Nachalarmierung (Kräfte) zählt sofort ab 0 – kein „nicht erfasst“, kein Bestätigungsschritt
+  if (katKey.startsWith("kraefte_")) for (const s of STATUS.kraefte) m[s.key] = 0;
   for (const [s, e] of Object.entries(einsatz.stand.bestand[katKey] || {})) m[s] = e.menge;
   return m;
 }
@@ -261,6 +263,54 @@ export function meldestelleInformiert(einsatz, id, d = {}, benutzer) {
   return abschluss(einsatz, [eintrag(einsatz, "einsatz", "meldeliste", `meldestelle:${m.name}`, "informiert", null, x.zeit, benutzer)]);
 }
 
+// ---- Einsatzzentrale (Kräfte ohne Fahrzeug) und FACT24 ---------------------------
+export function einsatzzentraleSetzen(einsatz, funktion, delta, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const f = STAERKE_FUNKTIONEN.find((x) => x.key === funktion);
+  if (!f || (delta !== 1 && delta !== -1)) throw new FachFehler("Ungültige Änderung der Stärke.");
+  const ez = (einsatz.stand.einsatzzentrale ||= leereStaerke());
+  const alt = { ...ez };
+  if (ez[f.key] + delta < 0) throw new FachFehler("Weniger als 0 ist nicht möglich.");
+  if (ez[f.key] + delta > 999) throw new FachFehler("Wert ist unplausibel hoch.");
+  ez[f.key] += delta;
+  return abschluss(einsatz, [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...ez } }, benutzer)]);
+}
+
+export function fact24Ausloesen(einsatz, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const liste = (einsatz.stand.fact24 ||= []);
+  const x = etbAnhaengen(einsatz, { art: "information", text: `FACT24 ausgelöst – Nachalarmierung dienstfreier Kräfte${liste.length ? ` (${liste.length + 1}. Auslösung)` : ""}.` }, benutzer, true);
+  liste.push({ zeit: x.zeit, von: benutzer });
+  return abschluss(einsatz, [eintrag(einsatz, "kraefte", "fact24", "fact24", "ausgeloest", null, x.zeit, benutzer)]);
+}
+
+/** Kennzahlen für das Lage-Cockpit – ausschließlich aus erfassten Werten berechnet. */
+function cockpitDaten(stamm, einsatz) {
+  const fz = objekte(stamm, einsatz, "fahrzeuge");
+  const ab = objekte(stamm, einsatz, "abrollbehaelter");
+  const imEinsatz = fz.filter((o) => STATUS_IM_EINSATZ.includes(o.status));
+  const ez = einsatz.stand.einsatzzentrale || leereStaerke();
+  const ist = leereStaerke();
+  for (const f of STAERKE_FUNKTIONEN) ist[f.key] = imEinsatz.reduce((n, o) => n + (o.staerke?.[f.key] || 0), 0) + (ez[f.key] || 0);
+  const nach = (status) => {
+    const st = leereStaerke();
+    for (const f of STAERKE_FUNKTIONEN) st[f.key] = mengen(einsatz, `kraefte_${f.key}`)[status] || 0;
+    return st;
+  };
+  const lage = [...etbVon(einsatz).eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
+  const stellen = meldeVon(einsatz).liste;
+  return {
+    fahrzeuge: fz, abrollbehaelter: ab, ist, einsatzzentrale: { ...ez },
+    fahrzeuge_im_einsatz: imEinsatz.length,
+    nachalarmiert: nach("nachalarmiert"), auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"),
+    fact24: structuredClone(einsatz.stand.fact24 || []),
+    letzte_lagemeldung: lage ? { nr: lage.nr, zeit: lage.zeit } : null,
+    meldestellen_offen: stellen.filter((m) => !m.kontakte.length).length, meldestellen_gesamt: stellen.length,
+  };
+}
+
 /** Lagebericht erzeugt: im laufenden Einsatz auch im ETB vermerken. */
 export function lageberichtVermerken(einsatz, benutzer) {
   benutzer = benutzerName(benutzer);
@@ -388,6 +438,7 @@ export function uebersicht(stamm, einsatz) {
       liste: brd.abschnitte.map((a) => ({ name: a.name, art: a.art, fuehrungskraft: a.fuehrungskraft || "" })) },
     etb: structuredClone(etbVon(einsatz)),
     meldestellen: structuredClone(meldeVon(einsatz).liste),
+    cockpit: cockpitDaten(stamm, einsatz),
     erfassung: {
       gruppen_gesamt: alle.length,
       gruppen_vollstaendig: alle.filter((g) => g.erfassungsstand === "vollstaendig").length,
@@ -563,7 +614,7 @@ function objektAnsicht(o, einsatz) {
   const abschnittId = brd.zuordnung[o.id] ?? null;
   return {
     id: o.id, kategorie_key: o.kategorie_key, bezeichnung: o.bezeichnung, funkrufname: o.funkrufname || "",
-    aktiv: o.aktiv, herkunft: o.herkunft || null,
+    aktiv: o.aktiv, herkunft: o.herkunft || null, sollstaerke: o.sollstaerke ?? null,
     status: w.status, staerke: w.staerke, standort: w.standort, bemerkungen: w.bemerkungen,
     abschnitt_id: abschnittId,
     abschnitt_name: abschnittId !== null ? brd.abschnitte.find((a) => a.id === abschnittId)?.name ?? null : null,
@@ -603,11 +654,24 @@ function staerkeWert(kat, v) {
   return s;
 }
 
+// Sollstärke (Stammdaten, optional): null = keine Sollstärke; sonst { b4, b3, b1 }. Auch „1/1/7“ als Text.
+function sollWert(kat, v) {
+  if (!kat.staerke || v === null || v === undefined || v === "") return null;
+  if (typeof v === "string") {
+    const t = v.trim().split("/").map((x) => x.trim());
+    if (t.length < 3 || t.slice(0, 3).some((x) => !/^\d{1,3}$/.test(x))) throw new FachFehler("Sollstärke bitte als B IV / B III / B I angeben, z. B. 1/1/7.");
+    v = { b4: Number(t[0]), b3: Number(t[1]), b1: Number(t[2]) };
+  }
+  if (typeof v !== "object") throw new FachFehler("Sollstärke: Ungültige Angabe.");
+  return staerkeWert(kat, v);
+}
+
 function objektFelder(daten, kat) {
   if (!daten || typeof daten !== "object") throw new FachFehler("Ungültige Daten.");
   return {
     bezeichnung: text(daten.bezeichnung, "bezeichnung", true),
     funkrufname: kat.funkrufname ? text(daten.funkrufname, "funkrufname") : "",
+    sollstaerke: sollWert(kat, daten.sollstaerke),
     status: daten.status === undefined ? START_STATUS : statusWert(kat, daten.status),
     staerke: staerkeWert(kat, daten.staerke),
     standort: text(daten.standort, "standort"),
@@ -647,7 +711,7 @@ export function objektAnlegen(stamm, einsatz, daten, benutzer) {
   const f = objektFelder(daten, kat);
   bezeichnungFrei(stamm, kat.key, f.bezeichnung);
   const o = { id: stamm.naechste_objekt_id, kategorie_key: kat.key, bezeichnung: f.bezeichnung, funkrufname: f.funkrufname,
-    aktiv: true, version: 1, herkunft: "manuell" };
+    sollstaerke: f.sollstaerke, aktiv: true, version: 1, herkunft: "manuell" };
   stamm.naechste_objekt_id += 1;
   stamm.objekte.push(o);
   einsatzwertSetzen(einsatz, o, { status: f.status, staerke: f.staerke, standort: f.standort, bemerkungen: f.bemerkungen });
@@ -667,6 +731,7 @@ export function objektAendern(stamm, einsatz, id, daten, benutzer) {
     throw new Konflikt("Der Eintrag wurde zwischenzeitlich geändert. Bitte aktuelle Daten prüfen.", objektAnsicht(o, einsatz));
   }
   const f = objektFelder(daten, kat);
+  if (daten.sollstaerke === undefined) f.sollstaerke = o.sollstaerke ?? null;   // nicht übergeben = unverändert
   bezeichnungFrei(stamm, kat.key, f.bezeichnung, id);
   const vorher = objektAnsicht(o, einsatz);
   const diffAlt = {};
@@ -675,8 +740,8 @@ export function objektAendern(stamm, einsatz, id, daten, benutzer) {
   for (const k of Object.keys(f)) if (!gleich(vorher[k], f[k])) { diffAlt[k] = vorher[k]; diffNeu[k] = f[k]; }
   if (!Object.keys(diffAlt).length) return { objekt: vorher, eintraege: [] };
   // Stammdaten
-  if (f.bezeichnung !== o.bezeichnung || f.funkrufname !== (o.funkrufname || "")) {
-    o.bezeichnung = f.bezeichnung; o.funkrufname = f.funkrufname; o.version += 1;
+  if (f.bezeichnung !== o.bezeichnung || f.funkrufname !== (o.funkrufname || "") || !gleich(f.sollstaerke, o.sollstaerke ?? null)) {
+    o.bezeichnung = f.bezeichnung; o.funkrufname = f.funkrufname; o.sollstaerke = f.sollstaerke; o.version += 1;
   }
   // Einsatzwerte
   if (["status", "staerke", "standort", "bemerkungen"].some((k) => k in diffAlt)) {

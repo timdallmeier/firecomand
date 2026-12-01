@@ -1,4 +1,22 @@
-# FIRECOMMAND auf dem iPad – offline (Version 6)
+# FIRECOMMAND auf dem iPad – offline (Version 7)
+
+## Neu in Version 7 – „schnell, intuitiv, übersichtlich, auch nachts um 3“
+
+* **Lage-Cockpit** statt Kacheln: oben die Kennzahlen (Ist-Stärke im Einsatz, Reserve / unterwegs, Fahrzeuge Status 3/4,
+  offene Meldestellen, letzte Lagemeldung – gelb nach 30 Minuten), darunter alle Fahrzeuge und Abrollbehälter,
+  unten die Bereiche (Einsatzabschnitte, Einsatztagebuch, Nachalarmierung, Atemschutz, Nachschub).
+* **Fahrzeug antippen** öffnet Status 1–9 und Stärke (B IV / B III / B I) in einem Fenster. Status 3 und 4 stehen vorn,
+  ab mehr als 12 Fahrzeugen werden die übrigen zusammengeklappt. Statusziffern farbig (4 rot, 3 gelb, 2 grün, 1 blau, 6 grau).
+* **Ist-Stärke** = Summe der Fahrzeuge mit Status 3/4 + Einsatzzentrale (eigene Zeile, ohne Fahrzeug).
+* **Sollstärke** (optional) in der Fahrzeugliste, z. B. „1/1/7“. Weicht ein Fahrzeug im Einsatz ab, erscheint ein gelber Hinweis.
+* **Nachalarmierung (FACT24)** ersetzt den Block „Kräfte“: nachalarmiert → auf Anmarsch → Reserve auf Wache,
+  mit Knöpfen „zugesagt“, „eingetroffen“, „eingesetzt“ und „FACT24 ausgelöst“ (ETB-Eintrag mit Uhrzeit).
+  Die frühere Spalte „Im Einsatz“ entfällt; vorhandene Werte stehen im Protokoll als „bei Umstellung entfernt“.
+* **Schmale Einsatzleiste**: nur „+ ETB“, „Lagemeldung“ und „Mehr“ (Bearbeiter/Übergabe, Lagebericht, Protokoll,
+  Sicherung, Einsatz beenden). Fällige Sicherung = gelber Punkt.
+* **Neuer Einsatz**: Stichwort, Ort und Bearbeiter in einem Formular – keine zweite Abfrage.
+* **Lesbarkeit**: größere Schrift, hellere Zusatztexte. **Bildschirm bleibt an**, solange ein Einsatz offen ist
+  (kostet Akku – bei langen Einsätzen ans Ladegerät).
 
 ## Neu in Version 6
 

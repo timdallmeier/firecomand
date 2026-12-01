@@ -22,6 +22,8 @@ const staerkeKnopf = (o, gesperrt) => `
     <span class="sk-legende">B IV / B III / B I / Ges.</span>
   </button>`;
 
+const sollAbweichung = (o) => [3, 4].includes(o.status) && o.sollstaerke && STAERKE_FUNKTIONEN.some((f) => (o.staerke?.[f.key] || 0) !== o.sollstaerke[f.key]);
+
 const summe = (liste) => {
   const s = { b4: 0, b3: 0, b1: 0 };
   for (const o of liste) for (const f of STAERKE_FUNKTIONEN) s[f.key] += o.staerke?.[f.key] || 0;
@@ -98,6 +100,7 @@ export async function zeigeObjektSeite(main, ctx, katKey) {
         <button class="lt-name" type="button" data-bearbeiten="${o.id}" ${nurLesen ? "disabled" : ""}>
           <b>${esc(o.bezeichnung)}</b>
           ${o.abschnitt_name ? `<span class="lt-zusatz">Abschnitt: ${esc(o.abschnitt_name)}</span>` : o.herkunft === "initial" ? `<span class="lt-zusatz">Stammdatensatz</span>` : ""}
+          ${o.sollstaerke ? `<span class="lt-zusatz ${sollAbweichung(o) ? "warn-text" : ""}">Soll ${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}</span>` : ""}
         </button>
         ${istFz ? `<span class="lt-funk">${esc(o.funkrufname) || '<span class="text-3">—</span>'}</span>
           ${staerkeKnopf(o, nurLesen)}` : ""}
@@ -143,6 +146,9 @@ function formular(ctx, katKey, objekt) {
         ${istFz ? `<div class="feldgruppe"><label for="f-funk">Funkrufname</label>
           <input id="f-funk" maxlength="40" value="${esc(o.funkrufname)}" autocomplete="off" placeholder="z. B. 1-HLF 20-1"></div>` : ""}
       </div>
+      ${istFz ? `<div class="feldgruppe"><label for="f-soll">Sollstärke (optional, B IV / B III / B I)</label>
+        <input id="f-soll" maxlength="11" inputmode="numeric" autocomplete="off" placeholder="z. B. 1/1/7 – leer lassen, wenn es keine gibt"
+          value="${o.sollstaerke ? `${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}` : ""}"></div>` : ""}
       ${neu ? `<p class="text-3" style="margin:0">Startwerte im Einsatz: Status 2${istFz ? ", Stärke 0/0/0/0" : ""}. Anpassen direkt in der Liste.</p>` : `
       <div class="feldgruppe"><label for="f-ort">Standort in diesem Einsatz</label>
         <input id="f-ort" maxlength="120" value="${esc(o.standort)}" autocomplete="off"></div>
@@ -162,6 +168,7 @@ function formular(ctx, katKey, objekt) {
       kategorie_key: katKey,
       bezeichnung: sheet.querySelector("#f-bez").value,
       funkrufname: sheet.querySelector("#f-funk")?.value ?? "",
+      ...(istFz ? { sollstaerke: sheet.querySelector("#f-soll").value.trim() || null } : {}),
       standort: sheet.querySelector("#f-ort")?.value ?? o.standort ?? "",
       bemerkungen: sheet.querySelector("#f-bem")?.value ?? o.bemerkungen ?? "",
     };

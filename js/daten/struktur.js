@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -12,11 +12,11 @@ export const BEREICHE = [
 // Status für Kategorien vom Typ "status" (Mengen je Status).
 // verfuegbar: 1 = Status gilt als "sofort verfügbar"
 export const STATUS = {
+  // Kräfte = Rückmeldungen der Nachalarmierung (FACT24). Kräfte im Einsatz zählen über ihr Fahrzeug.
   kraefte: [
-    { key: "im_einsatz", name: "Im Einsatz", verfuegbar: 0 },
     { key: "nachalarmiert", name: "Nachalarmiert", verfuegbar: 0 },
     { key: "auf_anmarsch", name: "Auf Anmarsch", verfuegbar: 0 },
-    { key: "auf_wache", name: "Auf Wache", verfuegbar: 1 },
+    { key: "auf_wache", name: "Reserve auf Wache", verfuegbar: 1 },
   ],
   einsatzmittel: [
     { key: "einsatzbereit", name: "Einsatzbereit", verfuegbar: 1 },
@@ -198,8 +198,13 @@ export function leererEinsatzstand() {
     board: leeresBoard(),     // Einsatzabschnitte / Whiteboard
     etb: leeresEtb(),         // Einsatztagebuch
     meldestellen: standardMeldestellen(),   // „Wer wurde informiert?“
+    einsatzzentrale: leereStaerke(),         // Kräfte der Einsatzzentrale (ohne Fahrzeug)
+    fact24: [],                              // Zeitpunkte „FACT24 ausgelöst“
   };
 }
+
+// Status, die als „im Einsatz“ in die Ist-Stärke zählen
+export const STATUS_IM_EINSATZ = [3, 4];
 
 // ---- Einsatztagebuch (ETB) --------------------------------------------------
 export const ETB_ARTEN = [

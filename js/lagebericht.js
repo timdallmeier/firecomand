@@ -244,19 +244,20 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   // ===== Teil 1: Kräfte und Einsatzmittel =====================================
   r.teil(1, "Kräfte und Einsatzmittel");
 
-  const g = kr.gruppen[0];
+  const c = d.cockpit;
   r.unterabschnitt("Kräfte");
-  const staerke = g.gesamt === null ? "nicht erfasst"
-    : `${kr.kategorien.map((k) => nz(k.gesamt)).join(" / ")} / ${nz(g.gesamt)}`;
-  r.absatz(`Stärke (${kr.kategorien.map((k) => k.name).join(" / ")} / Gesamt):  ${staerke}`, { groesse: 11, fett: true });
+  r.absatz(`Ist-Stärke im Einsatz (B IV / B III / B I / Gesamt):  ${staerkeText(c.ist)}`, { groesse: 11, fett: true });
+  r.absatz(`Summe der Fahrzeuge mit Status 3 und 4 sowie der Einsatzzentrale (${staerkeText(c.einsatzzentrale)}, ohne Fahrzeug).`, { groesse: 8.5, farbe: FARBE.grau });
   r.y += 4;
   r.tabelle(
-    [{ titel: "Funktion", anteil: 1.4 }, ...kr.status.map((s) => ({ titel: s.name, anteil: 1.2, rechts: true })), { titel: "Gesamt", anteil: 1, rechts: true }],
+    [{ titel: "Nachalarmierung (FACT24)", anteil: 1.6 }, ...kr.status.map((s) => ({ titel: s.name, anteil: 1.2, rechts: true }))],
     [
-      ...kr.kategorien.map((k) => ({ zellen: [k.name, ...kr.status.map((s) => nz(k.mengen[s.key])), nz(k.gesamt)] })),
-      { zellen: ["Summe", ...kr.status.map((s) => nz(g.mengen[s.key])), nz(g.gesamt)], fett: true },
+      ...kr.kategorien.map((k) => ({ zellen: [k.name, ...kr.status.map((s) => nz(k.mengen[s.key]))] })),
+      { zellen: ["Gesamt", ...kr.status.map((s) => staerkeText(c[{ nachalarmiert: "nachalarmiert", auf_anmarsch: "auf_anmarsch", auf_wache: "reserve" }[s.key]]))], fett: true },
     ],
   );
+  r.absatz(c.fact24.length ? `FACT24 ausgelöst: ${c.fact24.map((x) => `${new Date(x.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`).join(", ")}.`
+    : "FACT24 wurde nicht ausgelöst.", { groesse: 9, farbe: FARBE.grau });
 
   // Fahrzeuge
   const fahrzeuge = objekte.filter((o) => o.kategorie_key === "fahrzeuge");
@@ -264,15 +265,19 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   if (!fahrzeuge.length) r.absatz("Keine Fahrzeuge in der Liste.", { farbe: FARBE.grau });
   else {
     r.tabelle(
-      [{ titel: "Bezeichnung", anteil: 1.5 }, { titel: "Funkrufname", anteil: 1.3 }, { titel: "Stärke", anteil: 0.9 },
-        { titel: "Status", anteil: 0.6, rechts: true }, { titel: "Einsatzabschnitt", anteil: 1.3 }, { titel: "Standort / Bemerkungen", anteil: 1.8 }],
-      fahrzeuge.map((o) => ({
-        zellen: [o.bezeichnung, o.funkrufname || "", staerkeText(o.staerke), o.status === null ? "—" : String(o.status),
-          o.abschnitt_id ? abschnittName(o.abschnitt_id) : "", [o.standort, o.bemerkungen].filter(Boolean).join(" · ")],
-        farben: [, , , o.status === null ? FARBE.hell : FARBE.text],
-      })).concat([{ zellen: ["Summe Fahrzeuge", "", staerkeText(summeStaerke(fahrzeuge)), "", "", ""], fett: true }]),
+      [{ titel: "Bezeichnung", anteil: 1.4 }, { titel: "Funkrufname", anteil: 1.2 }, { titel: "Stärke", anteil: 0.85 }, { titel: "Soll", anteil: 0.65 },
+        { titel: "Status", anteil: 0.55, rechts: true }, { titel: "Einsatzabschnitt", anteil: 1.2 }, { titel: "Standort / Bemerkungen", anteil: 1.6 }],
+      fahrzeuge.map((o) => {
+        const soll = o.sollstaerke ? `${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}` : "";
+        const abw = [3, 4].includes(o.status) && o.sollstaerke && ["b4", "b3", "b1"].some((k) => (o.staerke?.[k] || 0) !== o.sollstaerke[k]);
+        return {
+          zellen: [o.bezeichnung, o.funkrufname || "", staerkeText(o.staerke), soll, o.status === null ? "—" : String(o.status),
+            o.abschnitt_id ? abschnittName(o.abschnitt_id) : "", [o.standort, o.bemerkungen].filter(Boolean).join(" · ")],
+          farben: [, , abw ? FARBE.rot : null, , o.status === null ? FARBE.hell : FARBE.text],
+        };
+      }).concat([{ zellen: ["Summe Fahrzeuge", "", staerkeText(summeStaerke(fahrzeuge)), "", "", "", ""], fett: true }]),
     );
-    r.absatz("Stärke: B IV / B III / B I / Gesamt. Status 1–9 als Ziffer.", { groesse: 8.5, farbe: FARBE.grau });
+    r.absatz("Stärke (Ist): B IV / B III / B I / Gesamt; rot = Fahrzeug im Einsatz weicht von der Sollstärke ab. Status 1–9 als Ziffer.", { groesse: 8.5, farbe: FARBE.grau });
   }
 
   // Abrollbehälter

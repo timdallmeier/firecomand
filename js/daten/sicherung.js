@@ -2,7 +2,7 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7 } from "./migration.js";
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8 } from "./migration.js";
 import { ABSCHNITTSARTEN, EINSATZARTEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
@@ -31,8 +31,13 @@ function stammPruefen(q) {
     if (!k || k.typ !== "einzeln" || !Number.isInteger(o.id) || ids.has(o.id)
         || !istText(o.bezeichnung, 60) || !o.bezeichnung.trim() || !istText(o.funkrufname ?? "", 40)) ablehnen("Sicherung enthält einen ungültigen Eintrag der Fahrzeugliste.");
     ids.add(o.id);
+    const soll = o.sollstaerke ?? null;
+    if (soll !== null && (typeof soll !== "object" || !STAERKE_FUNKTIONEN.every((f) => istZahl(soll[f.key] ?? 0) && (soll[f.key] ?? 0) <= 999))) {
+      ablehnen("Sicherung enthält eine ungültige Sollstärke.");
+    }
     s.objekte.push({ id: o.id, kategorie_key: k.key, bezeichnung: o.bezeichnung, funkrufname: o.funkrufname || "", aktiv: o.aktiv !== false,
-      version: Number.isInteger(o.version) ? o.version : 1, herkunft: o.herkunft === "initial" ? "initial" : "manuell" });
+      version: Number.isInteger(o.version) ? o.version : 1, herkunft: o.herkunft === "initial" ? "initial" : "manuell",
+      sollstaerke: soll ? Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, soll[f.key] || 0])) : null });
   }
   const maxObj = Math.max(0, ...s.objekte.map((o) => o.id));
   s.naechste_objekt_id = Math.max(maxObj + 1, Number.isInteger(q.naechste_objekt_id) ? q.naechste_objekt_id : 1);
@@ -125,6 +130,12 @@ function einsatzPruefen(e, stamm) {
   stand.board = boardPruefen(e.stand?.board, e.nummer);
   stand.etb = etbPruefen(e.stand?.etb, e.nummer);
   stand.meldestellen = meldestellenPruefen(e.stand?.meldestellen, e.nummer, stand.etb);
+  const ez = e.stand?.einsatzzentrale || {};
+  if (!STAERKE_FUNKTIONEN.every((f) => istZahl(ez[f.key] ?? 0) && (ez[f.key] ?? 0) <= 999)) ablehnen(`Einsatz ${e.nummer}: ungültige Stärke der Einsatzzentrale.`);
+  stand.einsatzzentrale = Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, ez[f.key] || 0]));
+  const f24 = Array.isArray(e.stand?.fact24) ? e.stand.fact24 : [];
+  if (f24.some((x) => !istZeit(x?.zeit))) ablehnen(`Einsatz ${e.nummer}: ungültige FACT24-Angaben.`);
+  stand.fact24 = f24.map((x) => ({ zeit: x.zeit, von: typeof x.von === "string" ? x.von.slice(0, 60) : null }));
   return {
     id: e.id, nummer: String(e.nummer || e.id), art: e.art, stichwort: e.stichwort, ort: e.ort, bemerkung: e.bemerkung || "",
     beginn: e.beginn, ende: typeof e.ende === "string" ? e.ende : null, status: e.status,
@@ -189,14 +200,15 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5, 6].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6, 7].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
     if (d.schema <= 3) protokollRoh.push(...migriereV3zuV4(d.stamm, d.einsaetze));
     if (d.schema <= 4) protokollRoh.push(...migriereV4zuV5(d.stamm, d.einsaetze));
     if (d.schema <= 5) protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
+    if (d.schema <= 6) protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }
