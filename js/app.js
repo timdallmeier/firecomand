@@ -151,17 +151,18 @@ function einsatzLeiste(d) {
   return `
     <div class="einsatzleiste schmal ${laufend ? "laufend" : "beendet"}">
       <a class="zurueck" href="${zurueckZiel(e)}" aria-label="Zurück">←</a>
-      <div class="el-info">
-        <div class="el-titel"><span class="zahl">${esc(e.nummer)}</span> · ${esc(e.stichwort)}</div>
-        <div class="el-sub">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}
-          · ${laufend ? `<button class="el-person" type="button" data-aktion="bearbeiter" title="Übergabe / Übernahme">${esc(personKurz(e))}</button>` : esc(personKurz(e))}</div>
-      </div>
-      <button class="sicherungs-punkt" type="button" data-aktion="sicherung" title="${esc(zustand.sicherungFaellig || "")} – jetzt sichern"
-        aria-label="Sicherung fällig" ${zustand.sicherungFaellig ? "" : "hidden"}></button>
+      <div class="el-titel"><span class="zahl">${esc(e.nummer)}</span> · ${esc(e.stichwort)}</div>
       <div class="el-aktionen">
+        <button class="sicherungs-punkt" type="button" data-aktion="sicherung" title="${esc(zustand.sicherungFaellig || "")} – jetzt sichern"
+          aria-label="Sicherung fällig" ${zustand.sicherungFaellig ? "" : "hidden"}></button>
         ${laufend ? `<button class="knopf knopf-etb" type="button" data-aktion="etb-neu">+ ETB</button>
           <button class="knopf" type="button" data-aktion="lagemeldung">Lagemeldung</button>` : ""}
         <button class="knopf" type="button" data-aktion="mehr" aria-haspopup="dialog">Mehr ▾</button>
+      </div>
+      <div class="el-sub">
+        <span class="el-ort">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}</span>
+        ${laufend ? `<button class="el-person" type="button" data-aktion="bearbeiter" title="Übergabe / Übernahme">${esc(personKurz(e))} ›</button>`
+          : `<span class="el-person-text">${esc(personKurz(e))}</span>`}
       </div>
     </div>
     ${laufend ? "" : `<p class="meldung info nurlesen">Dieser Einsatz ist beendet. Die Daten sind nur noch zur Ansicht – Lagebericht und Protokoll stehen weiter zur Verfügung.</p>`}`;
@@ -477,7 +478,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "8";
+const APP_VERSION = "8.1";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",

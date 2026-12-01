@@ -922,3 +922,23 @@ body.im-einsatz .inhalt { padding-top: 0; gap: 18px; }
 .ue-letzte { display: grid; gap: 4px; font-size: 14.5px; color: var(--text-2); background: var(--bg); border-radius: 8px; padding: 8px 12px; }
 .ue-letzte b { color: var(--text); }
 .ue-letzte .zahl { color: var(--text); font-weight: 650; margin-right: 4px; }
+
+/* Version 8.1: Einsatzleiste in zwei Zeilen – passt quer und hochkant */
+.einsatzleiste.schmal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "z t a" "z s s";
+  column-gap: 14px; row-gap: 6px; align-items: center; }
+.einsatzleiste.schmal .zurueck { grid-area: z; align-self: center; }
+.einsatzleiste.schmal .el-titel { grid-area: t; min-width: 0; color: var(--text); font-size: 19px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einsatzleiste.schmal .el-aktionen { grid-area: a; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.einsatzleiste.schmal .el-sub { grid-area: s; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; overflow: hidden;
+  white-space: nowrap; font-size: 15px; color: var(--text-2); }
+.einsatzleiste.schmal .el-ort { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.el-person { flex: 0 0 auto; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--linie-stark);
+  background: var(--flaeche-3); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.el-person:hover { border-color: var(--text-3); }
+.el-person-text { color: var(--text); }
+@media (max-width: 640px) {
+  .einsatzleiste.schmal .el-aktionen .knopf[data-aktion="lagemeldung"] { display: none; }
+  .einsatzleiste.schmal .el-sub { display: flex; }
+}
