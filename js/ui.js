@@ -57,9 +57,10 @@ let aktuell = null;
 
 export function dialogOffen() { return aktuell !== null; }
 
-export function dialog({ titel, sub = "", koerper = "", fuss = "", vorSchliessen = null }) {
+export function dialog({ titel, sub = "", koerper = "", fuss = "", vorSchliessen = null, klasse = "" }) {
   const huelle = document.getElementById("sheet-huelle");
   const sheet = document.getElementById("sheet");
+  sheet.className = `sheet ${klasse}`.trim();
   sheet.innerHTML = `
     <div class="sheet-kopf">
       <div><h3 id="sheet-titel">${esc(titel)}</h3>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>

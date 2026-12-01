@@ -2,7 +2,7 @@
 // Einträge sind nach dem Speichern unveränderlich – Korrekturen nur als neuer Eintrag („Berichtigen“).
 
 import { api } from "./api.js";
-import { ETB_ARTEN, ETB_WEGE } from "./daten/struktur.js";
+import { ETB_ARTEN, ETB_WEGE, staerkeText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
 import { merkeRolle, personKurz, rolleBinden, rolleFelder } from "./fuehrung.js";
 import { lagemeldungText } from "./lagemeldung.js";
@@ -264,38 +264,54 @@ export async function uebergabeDialog(ctx, { nurName }) {
   const vorgabe = e.bearbeiter_rolle === "supervisor" || !e.bearbeiter_rolle ? { rolle: "ldf", funktion: "b4" }
     : { rolle: e.bearbeiter_rolle, funktion: e.bearbeiter_funktion || "b3" };
   const fname = (k) => ({ b3: "B III", b4: "B IV" }[k] || "");
+  const c = d.cockpit;
+  const minSeit = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  const fz34 = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);
   const sheet = dialog({
-    titel: "Übergabe / Übernahme",
+    klasse: "sheet-gross",
+    titel: e.bearbeiter_rolle === "supervisor" ? "Übernahme durch Lagedienstführer" : "Übergabe / Übernahme",
     sub: `Bisher: ${personKurz(e)}`,
     koerper: `
       <div class="meldung fehler" data-meldung hidden></div>
-      <div class="block briefing"><h4>Briefing</h4>
-        <pre class="lm-vorschau">${esc(lageText)}</pre>
-        <div class="ue-punkt ${offen.length ? "warn" : "ok"}"><b>Noch nicht informiert:</b> ${offen.length ? esc(offen.join(", ")) : "keine – alle Stellen informiert"}</div>
-        <div class="ue-punkt ${lage ? "ok" : "warn"}"><b>Letzte Lagemeldung:</b> ${lage ? `Nr. ${lage.nr} um ${esc(uhr(lage.zeit))} Uhr` : "noch keine"}</div>
-        <div class="ue-letzte"><b>Letzte Einträge im ETB</b>
-          ${letzte.map((x) => `<div><span class="zahl">${esc(uhr(x.zeit))}</span> ${esc(artName(x.art))}: ${esc(x.text.length > 140 ? `${x.text.slice(0, 139)}…` : x.text)}</div>`).join("") || "<div>keine</div>"}</div>
+      <div class="ue-wer">
+        <div class="feldgruppe"><label for="ue-name">Wer übernimmt? *</label>
+          <input id="ue-name" maxlength="60" autocomplete="name" placeholder="Vor- und Nachname"></div>
+        ${rolleFelder(vorgabe, "ue")}
+        <p class="ue-zaehlung" data-zaehlung></p>
       </div>
-      <div class="feldgruppe"><label for="ue-punkte">Offene Punkte (von ${esc(e.bearbeiter || "bisher")})</label>
-        <textarea id="ue-punkte" maxlength="1000" rows="3" placeholder="Was muss die übernehmende Person wissen oder erledigen?"></textarea></div>
-      <div class="feldgruppe"><label for="ue-name">Übernehmende Person *</label>
-        <input id="ue-name" maxlength="60" autocomplete="name" placeholder="Vor- und Nachname"></div>
-      ${rolleFelder(vorgabe, "ue")}
-      <p class="text-2" style="margin:0" data-zaehlung></p>`,
-    fuss: `<button class="knopf knopf-flach" type="button" data-nurname>Nur Schreibweise korrigieren</button><span class="summe"></span>
-      <button class="knopf" type="button" data-schliessen>Abbrechen</button>
+
+      <h4 class="ue-ueberschrift">Briefing</h4>
+      <div class="ue-kz">
+        <div class="kz"><span class="kz-titel">Ist-Stärke</span><b class="kz-wert zahl">${esc(staerkeText(c.ist))}</b></div>
+        <div class="kz"><span class="kz-titel">Fahrzeuge 3/4</span><b class="kz-wert zahl">${fz34.length}</b>
+          <span class="kz-text">${fz34.length ? esc(fz34.map((f) => f.bezeichnung).join(", ")) : "keine"}</span></div>
+        <div class="kz ${lage ? "" : "warn"}"><span class="kz-titel">Letzte Lagemeldung</span>
+          <b class="kz-wert zahl">${lage ? `${esc(uhr(lage.zeit))}` : "–"}</b><span class="kz-text">${lage ? `vor ${minSeit(lage.zeit)} min` : "noch keine"}</span></div>
+      </div>
+      <div class="ue-stellen ${offen.length ? "warn" : "ok"}">
+        <b>${offen.length ? `Noch nicht informiert (${offen.length})` : "Alle Stellen informiert"}</b>
+        ${offen.length ? `<div class="ue-chips">${offen.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}
+      </div>
+      <div class="ue-letzte"><b>Zuletzt im ETB</b>
+        ${letzte.slice(0, 3).map((x) => `<div><span class="zahl">${esc(uhr(x.zeit))}</span> ${esc(x.text.length > 110 ? `${x.text.slice(0, 109)}…` : x.text)}</div>`).join("") || "<div>keine Einträge</div>"}</div>
+
+      <div class="feldgruppe"><label for="ue-punkte">Offene Punkte für die Übernahme</label>
+        <textarea id="ue-punkte" maxlength="1000" rows="2" placeholder="z. B. Rückruf Rufbereitschaft AS abwarten"></textarea></div>`,
+    fuss: `<button class="knopf knopf-flach" type="button" data-nurname>Nur Name korrigieren</button><span class="summe"></span>
+      <button class="knopf knopf-gross" type="button" data-schliessen>Abbrechen</button>
       <button class="knopf knopf-primaer knopf-gross" type="button" data-ok>Übernehmen</button>`,
   });
   const reserve = d.cockpit.reserve;
   const zaehlung = sheet.querySelector("[data-zaehlung]");
   const zeigeZaehlung = (w) => {
     const bleibt = e.bearbeiter_rolle === "supervisor" && w.rolle === "ldf";
-    zaehlung.textContent = `Zählung: übernehmende Person (${fname(w.funktion)}) ${reserve[w.funktion] > 0 ? "aus der Reserve auf Wache " : ""}in die Einsatzzentrale`
-      + `${e.bearbeiter_funktion ? (bleibt ? ` · ${e.bearbeiter} bleibt in der Einsatzzentrale gezählt` : ` · ${e.bearbeiter} wird nicht mehr gezählt`) : ""}. Alles wird im ETB festgehalten.`;
+    zaehlung.textContent = `${fname(w.funktion)} ${reserve[w.funktion] > 0 ? "aus der Reserve " : ""}→ Einsatzzentrale`
+      + `${e.bearbeiter_funktion ? (bleibt ? ` · ${e.bearbeiter} bleibt gezählt` : ` · ${e.bearbeiter} nicht mehr gezählt`) : ""}`;
   };
   const rolle = rolleBinden(sheet, vorgabe, "ue", zeigeZaehlung);
   zeigeZaehlung(vorgabe);
   const input = sheet.querySelector("#ue-name");
+  setTimeout(() => input.focus(), 80);
   sheet.querySelector("[data-nurname]").addEventListener("click", () => { dialogSchliessen(true); nurName(); });
   sheet.querySelector("[data-ok]").addEventListener("click", async () => {
     const me = sheet.querySelector("[data-meldung]");

@@ -949,3 +949,26 @@ html.app-modus { --oben: max(calc(env(safe-area-inset-top, 24px) + 34px), 62px);
 .einsatzleiste.schmal { padding-top: var(--oben); }
 html.app-modus .kopf { padding-top: var(--oben); }
 body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: Kopf mit Abstand bleibt sichtbar */
+
+/* Version 8.3: Übernahme – groß, schnell, ohne Doppelungen */
+.sheet.sheet-gross { width: min(860px, 100% - 32px); max-height: min(92vh, 1100px); }
+.sheet-gross .sheet-kopf h3 { font-size: 22px; }
+.sheet-gross .sheet-kopf .sub { font-size: 16px; }
+.sheet-gross .sheet-koerper { font-size: 17px; gap: 16px; }
+.sheet-gross .feldgruppe label { font-size: 16px; }
+.sheet-gross input, .sheet-gross textarea { font-size: 19px; min-height: 56px; }
+.sheet-gross .seg button { min-height: 54px; font-size: 17px; }
+.ue-wer { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--flaeche-2); border: 1px solid var(--linie-stark); }
+.ue-zaehlung { margin: 0; font-size: 16px; color: var(--text-2); }
+.ue-ueberschrift { margin: 6px 0 -4px; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+.ue-kz { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; }
+.ue-kz .kz { cursor: default; min-height: 96px; }
+.ue-kz .kz-wert { font-size: 30px; }
+.ue-kz .kz-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ue-stellen { padding: 12px 16px; border-radius: 12px; background: var(--bg); border-left: 4px solid var(--ok); display: grid; gap: 8px; }
+.ue-stellen.warn { border-left-color: var(--warn); }
+.ue-stellen.warn b { color: var(--warn); }
+.ue-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ue-chips span { padding: 6px 12px; border-radius: 999px; background: var(--flaeche-3); font-size: 16px; }
+.sheet-gross .ue-letzte { font-size: 16px; gap: 6px; padding: 12px 16px; }
+@media (max-width: 640px) { .ue-kz { grid-template-columns: 1fr 1fr; } }
