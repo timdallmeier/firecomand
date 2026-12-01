@@ -283,7 +283,7 @@ export async function uebergabeDialog(ctx, { nurName }) {
       <h4 class="ue-ueberschrift">Briefing</h4>
       <div class="ue-kz">
         <div class="kz"><span class="kz-titel">Ist-Stärke</span><b class="kz-wert zahl">${esc(staerkeText(c.ist))}</b></div>
-        <div class="kz"><span class="kz-titel">Fahrzeuge 3/4</span><b class="kz-wert zahl">${fz34.length}</b>
+        <div class="kz"><span class="kz-titel">Fahrzeuge Status 3 und 4</span><b class="kz-wert zahl">${fz34.length}</b>
           <span class="kz-text">${fz34.length ? esc(fz34.map((f) => f.bezeichnung).join(", ")) : "keine"}</span></div>
         <div class="kz ${lage ? "" : "warn"}"><span class="kz-titel">Letzte Lagemeldung</span>
           <b class="kz-wert zahl">${lage ? `${esc(uhr(lage.zeit))}` : "–"}</b><span class="kz-text">${lage ? `vor ${minSeit(lage.zeit)} min` : "noch keine"}</span></div>

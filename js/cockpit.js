@@ -38,7 +38,7 @@ export function zeigeCockpit(main, ctx) {
       <div class="kz gross">
         <span class="kz-titel">Ist-Stärke im Einsatz</span>
         <b class="kz-wert zahl">${esc(staerkeText(c.ist))}</b>
-        <span class="kz-text">B IV / B III / B I / Gesamt · Fahrzeuge Status 3/4${summe(c.einsatzzentrale) ? " + Einsatzzentrale" : ""}</span>
+        <span class="kz-text">B IV / B III / B I / Gesamt · Fahrzeuge Status 3 und 4${summe(c.einsatzzentrale) ? " + Einsatzzentrale" : ""}</span>
       </div>
       <a class="kz" href="#/einsatz/${id}/nachalarmierung">
         <span class="kz-titel">Reserve · unterwegs</span>
@@ -46,7 +46,7 @@ export function zeigeCockpit(main, ctx) {
         <span class="kz-text">${unterwegs} auf Anmarsch${nachalarmiert ? ` · ${nachalarmiert} nachalarmiert` : ""}</span>
       </a>
       <a class="kz" href="#/einsatz/${id}/fahrzeuge">
-        <span class="kz-titel">Fahrzeuge Status 3/4</span>
+        <span class="kz-titel">Fahrzeuge Status 3 und 4</span>
         <b class="kz-wert zahl">${c.fahrzeuge_im_einsatz}</b>
         <span class="kz-text">von ${c.fahrzeuge.length}</span>
       </a>

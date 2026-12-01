@@ -24,7 +24,7 @@ export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString(
   }
   // Fahrzeuge im Einsatz (Status 3 und 4) mit Abschnitt – wie im Cockpit
   const fz = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);
-  zeilen.push(`Fahrzeuge Status 3/4: ${fz.length ? fz.map((f) => `${f.bezeichnung} (S${f.status}${f.abschnitt_name ? `, ${f.abschnitt_name}` : ""})`).join(", ") : "keine"}`);
+  zeilen.push(`Fahrzeuge Status 3 und 4: ${fz.length ? fz.map((f) => `${f.bezeichnung} (S${f.status}${f.abschnitt_name ? `, ${f.abschnitt_name}` : ""})`).join(", ") : "keine"}`);
 
   // Abschnitte mit Führungskraft
   if (d.abschnitte.liste.length) {
