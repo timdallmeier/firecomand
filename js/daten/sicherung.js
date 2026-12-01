@@ -3,7 +3,7 @@
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
 import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9 } from "./migration.js";
-import { ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
+import { FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
@@ -139,7 +139,8 @@ function einsatzPruefen(e, stamm) {
     .filter((g) => g.b4 + g.b3 + g.b1 > 0);
   const f24 = Array.isArray(e.stand?.fact24) ? e.stand.fact24 : [];
   if (f24.some((x) => !istZeit(x?.zeit))) ablehnen(`Einsatz ${e.nummer}: ungültige FACT24-Angaben.`);
-  stand.fact24 = f24.map((x) => ({ zeit: x.zeit, von: typeof x.von === "string" ? x.von.slice(0, 60) : null }));
+  stand.fact24 = f24.map((x) => ({ zeit: x.zeit, von: typeof x.von === "string" ? x.von.slice(0, 60) : null,
+    ...(Array.isArray(x.gruppen) ? { gruppen: FACT24_GRUPPEN.filter((g) => x.gruppen.includes(g)) } : {}) }));
   return {
     id: e.id, nummer: String(e.nummer || e.id), art: e.art, stichwort: e.stichwort, ort: e.ort, bemerkung: e.bemerkung || "",
     beginn: e.beginn, ende: typeof e.ende === "string" ? e.ende : null, status: e.status,

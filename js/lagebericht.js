@@ -260,7 +260,7 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
       { zellen: ["Gesamt", ...kr.status.map((s) => staerkeText(c[{ nachalarmiert: "nachalarmiert", auf_anmarsch: "auf_anmarsch", auf_wache: "reserve", eingesetzt: "eingesetzt", in_ruhe: "in_ruhe" }[s.key]]))], fett: true },
     ],
   );
-  r.absatz(c.fact24.length ? `FACT24 ausgelöst: ${c.fact24.map((x) => `${new Date(x.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`).join(", ")}.`
+  r.absatz(c.fact24.length ? `FACT24 ausgelöst: ${c.fact24.map((x) => `${new Date(x.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr${x.gruppen?.length ? ` (${x.gruppen.join(", ")})` : ""}`).join(", ")}.`
     : "FACT24 wurde nicht ausgelöst.", { groesse: 9, farbe: FARBE.grau });
 
   // Fahrzeuge

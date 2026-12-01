@@ -69,7 +69,7 @@ export const api = {
   einsatzBearbeiter: (name, daten) => imEinsatz((stamm, e) => svc.einsatzBearbeiterSetzen(e, name, bearbeiter, daten)),
   einsatzBeenden: () => imEinsatz((stamm, e) => svc.einsatzBeenden(stamm, e, bearbeiter)),
   einsatzzentrale: (funktion, delta) => imEinsatz((stamm, e) => svc.einsatzzentraleSetzen(e, funktion, delta, bearbeiter)),
-  fact24Ausloesen: () => imEinsatz((stamm, e) => svc.fact24Ausloesen(e, bearbeiter)),
+  fact24Ausloesen: (gruppen) => imEinsatz((stamm, e) => svc.fact24Ausloesen(e, gruppen, bearbeiter)),
   einsatzUebergeben: (daten) => imEinsatz((stamm, e) => svc.einsatzUebergeben(e, daten, bearbeiter)),
   // ---- Einsatztagebuch und Meldeliste ----
   etbEintragen: (daten) => imEinsatz((stamm, e) => svc.etbEintragen(e, daten, bearbeiter)),

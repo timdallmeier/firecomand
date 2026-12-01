@@ -483,7 +483,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "9";
+const APP_VERSION = "9.1";
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",

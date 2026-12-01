@@ -206,6 +206,9 @@ export function leererEinsatzstand() {
 }
 
 // Führung des Einsatzes: Rolle und Funktion der bearbeitenden Person (eine Ansicht, nur Kennzeichnung)
+/** Auslösegruppen in FACT24. „Gesamt“ schließt alle anderen ein. */
+export const FACT24_GRUPPEN = ["Fachabteilung 1", "Fachabteilung 2", "Fachabteilung 3", "Fachabteilung 4", "Tagesdienst", "Gesamt"];
+
 export const ROLLEN = [
   { key: "supervisor", name: "Supervisor EZ" },
   { key: "ldf", name: "Lagedienstführer" },

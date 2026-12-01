@@ -1010,3 +1010,11 @@ body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: 
 .fzk.ez .ez-symbol svg { width: 26px; height: 26px; }
 .fzk.ez .fzk-name { overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; font-size: 16px; }
 .na-tabelle .na-zeile.na-kopfzeile { display: grid; }
+
+/* 9.1 FACT24-Auswahl */
+.f24-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.f24-knopf { min-height: 64px; font-size: 19px; font-weight: 600; border-radius: 14px; border: 2px solid var(--linie);
+  background: var(--flaeche-2, var(--bg)); color: var(--text); cursor: pointer; }
+.f24-knopf.gesamt { grid-column: 1 / -1; }
+.f24-knopf[aria-pressed="true"] { background: var(--akzent, #2563eb); border-color: var(--akzent, #2563eb); color: #fff; }
+.f24-knopf[aria-pressed="true"]::before { content: "✓ "; }

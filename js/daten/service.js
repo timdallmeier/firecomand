@@ -10,7 +10,7 @@
 // Alle Funktionen sind rein: Sie verändern die übergebenen Objekte und liefern
 // Protokolleinträge zurück. Bei einem Fehler wird geworfen, BEVOR etwas geändert ist.
 
-import {
+import { FACT24_GRUPPEN,
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
   LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ROLLEN, FUEHRUNGS_FUNKTIONEN, rolleName, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
@@ -355,13 +355,16 @@ export function einsatzzentraleSetzen(einsatz, funktion, delta, benutzer) {
   return abschluss(einsatz, [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...ez } }, benutzer)]);
 }
 
-export function fact24Ausloesen(einsatz, benutzer) {
+export function fact24Ausloesen(einsatz, gruppen, benutzer) {
   benutzer = benutzerName(benutzer);
   offen(einsatz);
+  gruppen = FACT24_GRUPPEN.filter((g) => (gruppen || []).includes(g));
+  if (!gruppen.length) throw new Error("Bitte mindestens eine Gruppe auswählen.");
+  if (gruppen.includes("Gesamt")) gruppen = ["Gesamt"];
   const liste = (einsatz.stand.fact24 ||= []);
-  const x = etbAnhaengen(einsatz, { art: "information", text: `FACT24 ausgelöst – Nachalarmierung dienstfreier Kräfte${liste.length ? ` (${liste.length + 1}. Auslösung)` : ""}.` }, benutzer, true);
-  liste.push({ zeit: x.zeit, von: benutzer });
-  return abschluss(einsatz, [eintrag(einsatz, "kraefte", "fact24", "fact24", "ausgeloest", null, x.zeit, benutzer)]);
+  const x = etbAnhaengen(einsatz, { art: "information", text: `FACT24 ausgelöst: ${gruppen.join(", ")}.` }, benutzer, true);
+  liste.push({ zeit: x.zeit, von: benutzer, gruppen });
+  return abschluss(einsatz, [eintrag(einsatz, "kraefte", "fact24", "fact24", "ausgeloest", null, `${gruppen.join(", ")} (${x.zeit})`, benutzer)]);
 }
 
 /** Kennzahlen für das Lage-Cockpit – ausschließlich aus erfassten Werten berechnet. */

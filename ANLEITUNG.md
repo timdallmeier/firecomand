@@ -1,4 +1,10 @@
-# FIRECOMMAND auf dem iPad – offline (Version 9)
+# FIRECOMMAND auf dem iPad – offline (Version 9.1)
+
+## Neu in Version 9.1
+
+* **FACT24 ausgelöst** öffnet eine Auswahl: Fachabteilung 1–4, Tagesdienst, Gesamt (Mehrfachauswahl;
+  „Gesamt“ schließt die anderen aus). Mit „Auslösen“ kommt der Eintrag mit Uhrzeit und Gruppen ins ETB und in den Lagebericht.
+* Der Knopf „Einsatztagebuch“ zeigt keine Zahl mehr.
 
 ## Neu in Version 9 – Nachalarmierung, Ablösung und Ruhezeit
 

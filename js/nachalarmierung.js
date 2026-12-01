@@ -3,9 +3,9 @@
 // Spalten B IV / B III / B I / Gesamt. Eingesetzte Kräfte werden nur gezählt, keinem Fahrzeug zugeordnet.
 
 import { api } from "./api.js";
-import { STAERKE_FUNKTIONEN, staerkeGesamt, staerkeText } from "./daten/struktur.js";
+import { FACT24_GRUPPEN, STAERKE_FUNKTIONEN, staerkeGesamt, staerkeText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
-import { esc, toast } from "./ui.js";
+import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
 const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const ZEILEN = [
@@ -52,7 +52,7 @@ export function zeigeNachalarmierung(main, ctx) {
         <div class="text-2">Rückmeldungen über FACT24 · eingesetzte Kräfte werden nur gezählt</div></div>
     </div>
     <div class="f24-zeile">
-      <span class="text-2">${c.fact24.length ? `Ausgelöst: ${c.fact24.map((x) => `<b>${esc(uhr(x.zeit))} Uhr</b>${x.von ? ` (${esc(x.von)})` : ""}`).join(" · ")}`
+      <span class="text-2">${c.fact24.length ? `Ausgelöst: ${c.fact24.map((x) => `<b>${esc(uhr(x.zeit))} Uhr</b>${x.gruppen?.length ? ` ${esc(x.gruppen.join(", "))}` : ""}`).join(" · ")}`
         : "FACT24 wurde in diesem Einsatz noch nicht ausgelöst."}</span>
       ${laufend ? `<button class="knopf knopf-primaer knopf-gross" type="button" data-fact24>FACT24 ausgelöst</button>` : ""}
     </div>
@@ -73,13 +73,47 @@ export function zeigeNachalarmierung(main, ctx) {
       Abgelöste Kräfte von Fahrzeugen direkt bei „In Ruhezeit“ mit + eintragen. Eingesetzte Kräfte und Ruhezeit zählen nicht in die Ist-Stärke.</p>`;
 
   const lauf = (fn) => { kette = kette.then(fn).then((neu) => neu && ctx.aktualisiert(neu)).catch((err) => toast(err.message, "fehler")); };
-  main.querySelector("[data-fact24]")?.addEventListener("click", () => lauf(async () => {
-    const neu = await api.fact24Ausloesen();
+  main.querySelector("[data-fact24]")?.addEventListener("click", () => fact24Dialog((gruppen) => lauf(async () => {
+    const neu = await api.fact24Ausloesen(gruppen);
     toast("FACT24-Auslösung im ETB vermerkt.");
     return neu;
-  }));
+  })));
   main.querySelectorAll("[data-weiter]").forEach((b) => b.addEventListener("click", () => {
     const [kat, von, nach] = b.dataset.weiter.split("|");
     lauf(() => api.umbuchen(kat, von, nach, 1));
   }));
+}
+
+/** Auswahl der FACT24-Gruppen (Mehrfachauswahl; „Gesamt“ schließt die übrigen aus). */
+function fact24Dialog(ausloesen) {
+  const sheet = dialog({
+    titel: "FACT24 ausgelöst",
+    sub: "Welche Gruppen wurden alarmiert? Mehrfachauswahl möglich.",
+    koerper: `<div class="f24-wahl">${FACT24_GRUPPEN.map((g) =>
+      `<button class="f24-knopf${g === "Gesamt" ? " gesamt" : ""}" type="button" aria-pressed="false" data-gruppe="${esc(g)}">${esc(g)}</button>`).join("")}</div>`,
+    fuss: `<button class="knopf" type="button" data-schliessen>Abbrechen</button>
+      <button class="knopf knopf-primaer knopf-gross" type="button" data-senden disabled>Auslösen</button>`,
+  });
+  const wurzel = document.getElementById("sheet");
+  const knoepfe = [...wurzel.querySelectorAll("[data-gruppe]")];
+  const senden = wurzel.querySelector("[data-senden]");
+  const gewaehlt = () => knoepfe.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.gruppe);
+  const pruefen = () => {
+    const g = gewaehlt();
+    senden.disabled = !g.length;
+    senden.textContent = g.length ? `Auslösen (${g.length === 1 ? g[0] : `${g.length} Gruppen`})` : "Auslösen";
+  };
+  knoepfe.forEach((b) => b.addEventListener("click", () => {
+    const an = b.getAttribute("aria-pressed") !== "true";
+    if (an) knoepfe.forEach((x) => { if ((b.dataset.gruppe === "Gesamt") !== (x.dataset.gruppe === "Gesamt")) x.setAttribute("aria-pressed", "false"); });
+    b.setAttribute("aria-pressed", String(an));
+    pruefen();
+  }));
+  senden.addEventListener("click", () => {
+    const g = gewaehlt();
+    if (!g.length) return;
+    dialogSchliessen(true);
+    ausloesen(g);
+  });
+  return sheet;
 }

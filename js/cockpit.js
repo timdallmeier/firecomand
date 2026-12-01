@@ -113,7 +113,7 @@ export function zeigeCockpit(main, ctx) {
   const bereiche = `
     <nav class="cp-bereiche">
       <a class="knopf" href="#/einsatz/${id}/abschnitte">Einsatzabschnitte <span>${d.abschnitte.anzahl || ""}</span></a>
-      <a class="knopf" href="#/einsatz/${id}/etb">Einsatztagebuch <span>${d.etb.eintraege.length || ""}</span></a>
+      <a class="knopf" href="#/einsatz/${id}/etb">Einsatztagebuch</a>
       <a class="knopf" href="#/einsatz/${id}/nachalarmierung">Nachalarmierung</a>
       <a class="knopf" href="#/einsatz/${id}/atemschutz">Atemschutz</a>
       <a class="knopf" href="#/einsatz/${id}/nachschub">Nachschub</a>
