@@ -483,7 +483,16 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "9.1";
+const APP_VERSION = "9.2";
+
+// Kein Seiten-Zoom (Safari/iPad): Zwei-Finger-Zoom der Seite sperren. Die Einsatzabschnitte
+// zoomen über eigene Zeigerereignisse und sind davon nicht betroffen.
+for (const art of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(art, (ev) => ev.preventDefault(), { passive: false });
+}
+document.addEventListener("touchmove", (ev) => {
+  if (ev.touches.length > 1 && !ev.target.closest?.(".board-svg")) ev.preventDefault();
+}, { passive: false });
 function oeffneRechtliches() {
   dialog({
     titel: "Rechtliches",

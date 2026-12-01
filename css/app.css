@@ -1018,3 +1018,7 @@ body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: 
 .f24-knopf.gesamt { grid-column: 1 / -1; }
 .f24-knopf[aria-pressed="true"] { background: var(--akzent, #2563eb); border-color: var(--akzent, #2563eb); color: #fff; }
 .f24-knopf[aria-pressed="true"]::before { content: "✓ "; }
+
+/* 9.2 Kein Zoom durch schnelles Tippen (Doppeltipp) – Einsatzabschnitte zoomen weiter selbst (touch-action: none) */
+html, body, * { touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

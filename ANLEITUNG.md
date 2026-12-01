@@ -1,4 +1,8 @@
-# FIRECOMMAND auf dem iPad – offline (Version 9.1)
+# FIRECOMMAND auf dem iPad – offline (Version 9.2)
+
+## Neu in Version 9.2
+
+* **Kein Zoom mehr** beim schnellen Tippen auf + / − und mit zwei Fingern. Nur die Einsatzabschnitte lassen sich weiter zoomen.
 
 ## Neu in Version 9.1
 
