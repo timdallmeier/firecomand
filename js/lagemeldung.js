@@ -19,8 +19,8 @@ export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString(
   const c = d.cockpit;
   const sum = (x) => x.b4 + x.b3 + x.b1 + (x.ns || 0);
   zeilen.push(`Ist-Stärke im Einsatz – Feuerwehr (B IV/B III/B I/Gesamt): ${fwText(c.ist)} · Rettungsdienst (NotSan/RettSan/Gesamt): ${rdText(c.ist)}`);
-  if (sum(c.reserve) || sum(c.auf_anmarsch) || sum(c.nachalarmiert) || sum(c.eingesetzt)) {
-    zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · auf Anmarsch ${staerkeText(c.auf_anmarsch)} · nachalarmiert ${staerkeText(c.nachalarmiert)} · eingesetzt ${staerkeText(c.eingesetzt)}${sum(c.in_ruhe) ? ` · in Ruhezeit ${staerkeText(c.in_ruhe)}` : ""}`);
+  if (sum(c.reserve) || sum(c.auf_anmarsch) || sum(c.eingesetzt) || sum(c.in_ruhe)) {
+    zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · zugesagt/auf Anmarsch ${staerkeText(c.auf_anmarsch)} · eingesetzt ${staerkeText(c.eingesetzt)}${sum(c.in_ruhe) ? ` · in Ruhezeit ${staerkeText(c.in_ruhe)}` : ""}`);
   }
   // Fahrzeuge im Einsatz (Status 3 und 4) mit Abschnitt – wie im Cockpit
   const fz = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);

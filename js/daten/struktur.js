@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -14,8 +14,7 @@ export const BEREICHE = [
 export const STATUS = {
   // Kräfte = Rückmeldungen der Nachalarmierung (FACT24). Kräfte im Einsatz zählen über ihr Fahrzeug.
   kraefte: [
-    { key: "nachalarmiert", name: "Nachalarmiert", verfuegbar: 0 },
-    { key: "auf_anmarsch", name: "Auf Anmarsch", verfuegbar: 0 },
+    { key: "auf_anmarsch", name: "Zugesagt / auf Anmarsch", verfuegbar: 0 },
     { key: "auf_wache", name: "Reserve auf Wache", verfuegbar: 1 },
     { key: "eingesetzt", name: "Eingesetzt", verfuegbar: 0 },   // aus der Reserve eingesetzt – ohne Zuordnung zu einem Fahrzeug
     { key: "in_ruhe", name: "In Ruhezeit", verfuegbar: 0 },     // abgelöst: anwesend, aber vorerst nicht einsetzbar

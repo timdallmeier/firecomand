@@ -30,7 +30,6 @@ export function zeigeCockpit(main, ctx) {
   // Kennzahlen
   const reserve = summe(c.reserve);
   const unterwegs = summe(c.auf_anmarsch);
-  const nachalarmiert = summe(c.nachalarmiert);
   const lmMin = c.letzte_lagemeldung ? minutenSeit(c.letzte_lagemeldung.zeit) : null;
   const lmFaellig = laufend && (lmMin === null ? minutenSeit(e.beginn) >= LAGEMELDUNG_FAELLIG_MIN : lmMin >= LAGEMELDUNG_FAELLIG_MIN);
   const kennzahlen = `

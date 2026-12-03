@@ -398,7 +398,7 @@ function cockpitDaten(stamm, einsatz) {
     fahrzeuge: fz, abrollbehaelter: ab, ist, einsatzzentrale: { ...leereStaerke(), ...ez },
     ez_nachalarmiert: nachalarmiertAuf(einsatz, null), ez_dienst: differenz(ez, nachalarmiertAuf(einsatz, null)),
     fahrzeuge_im_einsatz: imEinsatz.length,
-    nachalarmiert: nach("nachalarmiert"), auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"), eingesetzt: nach("eingesetzt"),
+    auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"), eingesetzt: nach("eingesetzt"),
     in_ruhe: nach("in_ruhe"), ruhe: ruheGruppen(einsatz),
     personal: personalAnsicht(einsatz),
     fact24: structuredClone(einsatz.stand.fact24 || []),

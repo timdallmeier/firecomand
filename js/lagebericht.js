@@ -259,7 +259,7 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
     [{ titel: "Nachalarmierung (FACT24)", anteil: 1.6 }, ...kr.status.map((s) => ({ titel: s.name, anteil: 1.2, rechts: true }))],
     [
       ...kr.kategorien.map((k) => ({ zellen: [k.name, ...kr.status.map((s) => nz(k.mengen[s.key]))] })),
-      { zellen: ["Gesamt Feuerwehr (B IV / B III / B I / Ges.)", ...kr.status.map((s) => fwText(c[{ nachalarmiert: "nachalarmiert", auf_anmarsch: "auf_anmarsch", auf_wache: "reserve", eingesetzt: "eingesetzt", in_ruhe: "in_ruhe" }[s.key]]))], fett: true },
+      { zellen: ["Gesamt Feuerwehr (B IV / B III / B I / Ges.)", ...kr.status.map((s) => fwText(c[{ auf_anmarsch: "auf_anmarsch", auf_wache: "reserve", eingesetzt: "eingesetzt", in_ruhe: "in_ruhe" }[s.key]]))], fett: true },
     ],
   );
   r.absatz(c.fact24.length ? `FACT24 ausgelöst: ${c.fact24.map((x) => `${new Date(x.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr${x.gruppen?.length ? ` (${x.gruppen.join(", ")})` : ""}`).join(", ")}.`

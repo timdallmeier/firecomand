@@ -272,3 +272,25 @@ export function migriereV9zuV10(stamm, einsaetze) {
   stamm.schema = 10;
   return eintraege;
 }
+
+/**
+ * Schema 10 → 11: „Nachalarmiert“ und „Auf Anmarsch“ werden eine Zeile „Zugesagt / auf Anmarsch“.
+ * Vorhandene Zahlen „Nachalarmiert“ sind keine Zusagen – sie werden nicht übertragen, sondern
+ * als „verworfen“ protokolliert.
+ */
+export function migriereV10zuV11(stamm, einsaetze) {
+  const eintraege = [];
+  const zeit = jetzt();
+  for (const e of einsaetze) {
+    for (const f of ["b4", "b3", "b1", "ns"]) {
+      const b = e.stand?.bestand?.[`kraefte_${f}`];
+      if (!b?.nachalarmiert) continue;
+      const n = b.nachalarmiert.menge || 0;
+      delete b.nachalarmiert;
+      if (n) eintraege.push({ einsatz_id: e.id, zeitpunkt: zeit, bereich: "kraefte", kategorie_key: `kraefte_${f}`, ziel: "menge:nachalarmiert",
+        aktion: "verworfen", alter_wert: JSON.stringify(n), neuer_wert: null, benutzer: null, quelle: "migration 11" });
+    }
+  }
+  stamm.schema = 11;
+  return eintraege;
+}

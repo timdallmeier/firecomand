@@ -1206,3 +1206,12 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
   .na-tabelle .na-zeile:not(.na-kopfzeile), .na-tabelle .na-zeile.na-kopfzeile, .na-tabelle .na-uebergang, .na-tabelle .na-ruhe { padding-left: 8px; padding-right: 8px; }
   .na-tabelle .na-zelle b, .na-tabelle .na-gesamt, .na-tabelle .na-zeile.personen .na-zelle b { font-size: 24px; min-width: 26px; }
 }
+/* V10.4 Nachalarmierung: zwei Arbeitszeilen + drei Kacheln */
+.na-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.na-kacheln .kz { display: grid; grid-template-rows: auto 1fr auto auto; padding: 14px 16px; min-height: 140px; position: relative;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; color: var(--text); text-decoration: none; }
+.na-kacheln .kz .kz-titel { grid-row: 1; padding-right: 22px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+.na-kacheln .kz .kz-wert { grid-row: 3; font-size: 34px; line-height: 1; font-weight: 750; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.na-kacheln .kz .kz-text { grid-row: 4; margin-top: 6px; color: var(--text-2); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.na-kacheln .kz::after { content: "›"; position: absolute; top: 10px; right: 14px; font-size: 24px; color: var(--text-2); }
+.na-kacheln .kz:active { background: var(--flaeche-2); }

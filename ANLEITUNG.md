@@ -1,4 +1,10 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.3)
+# FIRECOMMAND auf dem iPad – offline (Version 10.4)
+
+## Neu in Version 10.4 – Nachalarmierung aufgeräumt
+
+* Nur noch zwei Arbeitszeilen: **Zugesagt / auf Anmarsch** (+ / −) und **Reserve auf Wache** (grünes „+“ = Kraft eingetroffen). Keine Pfeile mehr.
+* Darunter drei Kacheln: **Eingesetzt**, **In Ruhezeit** (mit Uhrzeit) und **Anwesend mit Namen** – jede öffnet die Namensliste an der passenden Stelle.
+* „Nachalarmiert“ entfällt; vorhandene Werte werden beim Update protokolliert verworfen (keine Zusagen).
 
 ## Neu in Version 10.3 – ruhiger und eindeutiger
 

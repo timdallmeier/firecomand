@@ -1,9 +1,9 @@
-// Nachalarmierung (FACT24): nachalarmiert → auf Anmarsch werden gezählt (+ / −).
+// Nachalarmierung (FACT24): „Zugesagt / auf Anmarsch“ wird gezählt (+ / −).
 // Ab „Reserve auf Wache“ werden Kräfte namentlich erfasst (Name, Funktion, Uhrzeit) – für Überblick und Abrechnung.
 // Spalten B IV / B III / B I / Gesamt (Feuerwehr) und getrennt NotSan (Rettungsdienst).
 
 import { api } from "./api.js";
-import { FACT24_GRUPPEN, FW_FUNKTIONEN, STAERKE_FUNKTIONEN, funktionName, staerkeGesamt, staerkeText, sollText } from "./daten/struktur.js";
+import { FACT24_GRUPPEN, FW_FUNKTIONEN, fwText as fwT, STAERKE_FUNKTIONEN, funktionName, staerkeGesamt, staerkeText, sollText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 import { STATUSFARBE } from "./cockpit.js";
@@ -11,12 +11,10 @@ import { STATUSFARBE } from "./cockpit.js";
 const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const NS = STAERKE_FUNKTIONEN.find((f) => f.rd);
 const ZEILEN = [
-  { key: "nachalarmiert", name: "Nachalarmiert", cockpit: "nachalarmiert", zaehlen: true, weiter: { nach: "auf_anmarsch", text: "zugesagt" } },
-  { key: "auf_anmarsch", name: "Auf Anmarsch", cockpit: "auf_anmarsch", zaehlen: true, ankunft: true },
+  { key: "auf_anmarsch", name: "Zugesagt / auf Anmarsch", cockpit: "auf_anmarsch", zaehlen: true },
   { key: "auf_wache", name: "Reserve auf Wache", cockpit: "reserve", wichtig: true },
-  { key: "eingesetzt", name: "Eingesetzt", cockpit: "eingesetzt" },
-  { key: "in_ruhe", name: "In Ruhezeit", cockpit: "in_ruhe", gedaempft: true },
 ];
+let sprungZiel = null;   // Abschnitt der Namensliste, zu dem nach dem Öffnen gescrollt wird
 export const dauerText = (min) => (min === null || min === undefined ? "–" : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`);
 
 let kette = Promise.resolve();
@@ -44,18 +42,6 @@ export function zeigeNachalarmierung(main, ctx) {
       <button class="knopf" type="button" data-schnell="kraefte_${f.key}|${z.key}|1" aria-label="${esc(z.name)} ${f.name} plus">+</button>
     </div>`;
   };
-  const pfeil = (z, f) => {
-    if (!laufend) return `<span class="na-pfeil-text">↓</span>`;
-    const w = c[z.cockpit][f.key];
-    return z.ankunft
-      ? `<button class="na-pfeil" type="button" data-ankunft="${f.key}" aria-label="${f.name} eingetroffen">↓ eingetroffen</button>`
-      : `<button class="na-pfeil" type="button" data-weiter="kraefte_${f.key}|${z.key}|${z.weiter.nach}" ${w ? "" : "disabled"} aria-label="1 ${f.name} ${esc(z.weiter.text)}">↓ ${esc(z.weiter.text)}</button>`;
-  };
-  const uebergang = (z) => `
-    <div class="na-uebergang"><span></span>${FW_FUNKTIONEN.map((f) => pfeil(z, f)).join("")}<span></span>${pfeil(z, NS)}</div>`;
-  const ruheChips = c.ruhe.length ? `<div class="na-ruhe">${c.ruhe.map((g) => `<span><b>seit ${esc(uhr(g.zeit))}</b> – ${
-    STAERKE_FUNKTIONEN.filter((f) => g[f.key]).map((f) => `${g[f.key]} ${f.name}`).join(", ")}</span>`).join("")}</div>` : "";
-
   const da = c.personal.filter((p) => !p.ab);
 
   main.innerHTML = `
@@ -63,7 +49,7 @@ export function zeigeNachalarmierung(main, ctx) {
     <div class="seitenkopf">
       <span class="kachel-icon gross">${icon("kraefte", 26)}</span>
       <div><h1 class="seitentitel">Nachalarmierung</h1>
-        <div class="text-2">Rückmeldungen über FACT24 · grünes „+“ = Kraft eingetroffen (Name, Uhrzeit automatisch)</div></div>
+        <div class="text-2">Rückmeldungen über FACT24</div></div>
     </div>
     <div class="f24-zeile">
       <span class="text-2">${c.fact24.length ? `Ausgelöst: ${c.fact24.map((x) => `<b>${esc(uhr(x.zeit))} Uhr</b>${x.gruppen?.length ? ` ${esc(x.gruppen.join(", "))}` : ""}`).join(" · ")}`
@@ -80,10 +66,25 @@ export function zeigeNachalarmierung(main, ctx) {
           <b class="na-gesamt zahl">${staerkeGesamt(c[z.cockpit])}</b>
           <div class="na-ns">${zelle(z, NS)}</div>
         </div>
-        ${z.key === "in_ruhe" ? ruheChips : ""}
-        ${z.weiter ? uebergang(z) : ""}`).join("")}
+`).join("")}
     </section>
-    <a class="knopf knopf-gross na-anwesend" href="#/einsatz/${d.einsatz.id}/anwesend">Anwesende Kräfte mit Namen <b>${da.length}</b> <span aria-hidden="true">›</span></a>`;
+    <section class="na-kacheln">
+      <a class="kz na-kz" href="#/einsatz/${d.einsatz.id}/anwesend" data-sprung="eingesetzt">
+        <span class="kz-titel">Eingesetzt</span>
+        <b class="kz-wert zahl">${esc(fwT(c.eingesetzt))}</b>
+        <span class="kz-text">${c.eingesetzt.ns ? `NotSan ${c.eingesetzt.ns}` : (staerkeGesamt(c.eingesetzt) ? "Fahrzeug · EZ" : "niemand")}</span>
+      </a>
+      <a class="kz na-kz" href="#/einsatz/${d.einsatz.id}/anwesend" data-sprung="ruhe">
+        <span class="kz-titel">In Ruhezeit</span>
+        <b class="kz-wert zahl">${esc(fwT(c.in_ruhe))}</b>
+        <span class="kz-text">${c.ruhe.length ? `seit ${esc(uhr(c.ruhe[0].zeit))}${c.in_ruhe.ns ? ` · NotSan ${c.in_ruhe.ns}` : ""}` : "niemand"}</span>
+      </a>
+      <a class="kz na-kz" href="#/einsatz/${d.einsatz.id}/anwesend" data-sprung="oben">
+        <span class="kz-titel">Anwesend mit Namen</span>
+        <b class="kz-wert zahl">${da.length}</b>
+        <span class="kz-text">Liste · Einsetzen · Geht</span>
+      </a>
+    </section>`;
 
   const lauf = (fn) => { kette = kette.then(fn).then((neu) => neu && ctx.aktualisiert(neu)).catch((err) => toast(err.message, "fehler")); };
   main.querySelector("[data-fact24]")?.addEventListener("click", () => fact24Dialog((gruppen) => lauf(async () => {
@@ -91,10 +92,7 @@ export function zeigeNachalarmierung(main, ctx) {
     toast("FACT24-Auslösung im ETB vermerkt.");
     return neu;
   })));
-  main.querySelectorAll("[data-weiter]").forEach((b) => b.addEventListener("click", () => {
-    const [kat, von, nach] = b.dataset.weiter.split("|");
-    lauf(() => api.umbuchen(kat, von, nach, 1));
-  }));
+  main.querySelectorAll("[data-sprung]").forEach((a) => a.addEventListener("click", () => { sprungZiel = a.dataset.sprung; }));
   main.querySelectorAll("[data-ankunft]").forEach((b) => b.addEventListener("click", () => personDialog(ctx, { funktion: b.dataset.ankunft })));
 }
 
@@ -109,9 +107,9 @@ export function zeigeAnwesende(main, ctx) {
   const pers = c.personal;
   const da = pers.filter((p) => !p.ab);
   const gruppen = [
-    { titel: "Reserve auf Wache", liste: da.filter((p) => p.ort.art === "reserve"), knoepfe: ["einsetzen", "geht"] },
-    { titel: "Eingesetzt", liste: da.filter((p) => ["fahrzeug", "ez", "ohne"].includes(p.ort.art)), knoepfe: ["abloesen", "reserve", "geht"] },
-    { titel: "In Ruhezeit", liste: da.filter((p) => p.ort.art === "ruhe"), knoepfe: ["bereit", "geht"] },
+    { titel: "Reserve auf Wache", anker: "reserve", liste: da.filter((p) => p.ort.art === "reserve"), knoepfe: ["einsetzen", "geht"] },
+    { titel: "Eingesetzt", anker: "eingesetzt", liste: da.filter((p) => ["fahrzeug", "ez", "ohne"].includes(p.ort.art)), knoepfe: ["abloesen", "reserve", "geht"] },
+    { titel: "In Ruhezeit", anker: "ruhe", liste: da.filter((p) => p.ort.art === "ruhe"), knoepfe: ["bereit", "geht"] },
   ];
   const KNOPF = { einsetzen: "Einsetzen", geht: "Geht", abloesen: "Ablösen", reserve: "Zur Reserve", bereit: "Einsatzbereit" };
   const zeile = (p, knoepfe) => `
@@ -132,7 +130,7 @@ export function zeigeAnwesende(main, ctx) {
         <div class="text-2">Nachalarmierte Kräfte mit Namen · ${da.length} anwesend${weg.length ? ` · ${weg.length} gegangen` : ""} · Name antippen zum Korrigieren</div></div>
     </div>
     ${laufend ? `<button class="knopf knopf-primaer knopf-gross pers-neu" type="button" data-neu>+ Kraft eingetroffen</button>` : ""}
-    ${gruppen.map((g) => g.liste.length ? `<h3 class="pers-titel">${g.titel} <span>${g.liste.length}</span></h3>${g.liste.map((p) => zeile(p, g.knoepfe)).join("")}` : "").join("")}
+    ${gruppen.map((g) => g.liste.length ? `<h3 class="pers-titel" data-anker="${g.anker}">${g.titel} <span>${g.liste.length}</span></h3>${g.liste.map((p) => zeile(p, g.knoepfe)).join("")}` : "").join("")}
     ${!da.length ? `<p class="text-2">Niemand anwesend. Jede eintreffende Kraft mit „+ Kraft eingetroffen“ anlegen – die Uhrzeit setzt die App.</p>` : ""}
     ${weg.length ? `<details class="pers-weg"><summary>Gegangen (${weg.length})</summary>${weg.map((p) => `
       <div class="pers gegangen"><button class="pers-name" type="button" data-person="${p.id}">
@@ -141,6 +139,11 @@ export function zeigeAnwesende(main, ctx) {
 
   const lauf = (fn) => { kette = kette.then(fn).then((neu) => neu && ctx.aktualisiert(neu)).catch((err) => toast(err.message, "fehler")); };
   main.querySelector("[data-neu]")?.addEventListener("click", () => personDialog(ctx, {}));
+  if (sprungZiel) {
+    const ziel = main.querySelector(`[data-anker="${sprungZiel}"]`);
+    sprungZiel = null;
+    if (ziel) requestAnimationFrame(() => ziel.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
   main.querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => {
     const p = pers.find((x) => x.id === Number(b.dataset.person));
     if (p) korrekturDialog(ctx, p);

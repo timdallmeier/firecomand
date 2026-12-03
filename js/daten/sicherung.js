@@ -2,7 +2,7 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10 } from "./migration.js";
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10, migriereV10zuV11 } from "./migration.js";
 import { FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, PERSONAL_ORTE, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
@@ -232,7 +232,7 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5, 6, 7, 8, 9].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6, 7, 8, 9, 10].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
@@ -242,7 +242,8 @@ export function sicherungPruefen(roh) {
     if (d.schema <= 6) protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
     if (d.schema <= 7) protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
     if (d.schema <= 8) protokollRoh.push(...migriereV8zuV9(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV9zuV10(d.stamm, d.einsaetze));
+    if (d.schema <= 9) protokollRoh.push(...migriereV9zuV10(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV10zuV11(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }
