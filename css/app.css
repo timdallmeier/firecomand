@@ -1215,3 +1215,13 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .na-kacheln .kz .kz-text { grid-row: 4; margin-top: 6px; color: var(--text-2); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .na-kacheln .kz::after { content: "›"; position: absolute; top: 10px; right: 14px; font-size: 24px; color: var(--text-2); }
 .na-kacheln .kz:active { background: var(--flaeche-2); }
+/* Übernahme-Briefing wie Cockpit: vier gleiche Kacheln, neutrale Meldestellen */
+.ue-kz.ue-kz4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ue-kz.ue-kz4 .kz { display: grid; grid-template-rows: auto 1fr auto; }
+.ue-kz.ue-kz4 .kz-wert { font-size: 28px; align-self: end; margin-top: 8px; }
+.ue-kz.ue-kz4 .kz-text { font-size: 13.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ue-stellen:not(.warn):not(.ok) { border-left-color: var(--linie-stark); }
+.ue-stellen:not(.warn):not(.ok) > b { color: var(--text); }
+.rolle-seg button { min-height: 54px; font-size: 17px; }
+.seg-zusatz { opacity: .7; font-weight: 500; margin-left: 4px; }
+@media (max-width: 700px) { .ue-kz.ue-kz4 { grid-template-columns: 1fr 1fr; } }

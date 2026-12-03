@@ -208,9 +208,11 @@ export function einsatzBearbeiterSetzen(einsatz, name, benutzer, daten = {}) {
   einsatz.bearbeiter = neu;
   einsatz.bearbeiter_rolle = rolle;
   einsatz.bearbeiter_funktion = funktion;
-  fuehrung.push({ name: neu, rolle, funktion, von: jetzt(), bis: null });
-  etbAnhaengen(einsatz, { art: "information", text: `Einsatz wird bearbeitet von ${personText(neu, rolle, funktion)}.` }, neu, true);
-  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "erfasst", null, personText(neu, rolle, funktion), neu)]);
+  const zeit = jetzt();
+  fuehrung.push({ name: neu, rolle, funktion, von: zeit, bis: null });
+  const r = rolle === "ldf" ? ldfEinbuchen(einsatz, neu, funktion, neu, zeit) : { p: [], gezaehlt: false };
+  etbAnhaengen(einsatz, { art: "information", text: `Einsatz wird bearbeitet von ${personText(neu, rolle, funktion)}.${r.gezaehlt ? ` Zählung: ${neu} (${funktionName(funktion)}) in die Einsatzzentrale eingesetzt.` : ""}` }, neu, true);
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "erfasst", null, personText(neu, rolle, funktion), neu), ...r.p]);
 }
 
 /**
@@ -239,11 +241,11 @@ export function einsatzUebergeben(einsatz, d, benutzer) {
   // Zählung umbuchen
   // Zählung: Der Supervisor gehört zur Dienst-Besatzung der Einsatzzentrale (0/1/4).
   // Der Lagedienstführer kommt über die Nachalarmierung: Steht er namentlich in der Reserve, wechselt er in die EZ.
-  let ausReserve = false;
+  // Ein Lagedienstführer wird automatisch namentlich erfasst (falls noch nicht) und in der EZ eingesetzt.
   const gleicherName = (x, n) => x.name.trim().toLocaleLowerCase("de") === String(n || "").trim().toLocaleLowerCase("de");
   const stammLeer = { objekte: [] };
-  const pr = personalVon(einsatz).liste.find((x) => !x.ab && x.ort.art === "reserve" && gleicherName(x, neu));
-  if (pr) { p.push(...personBewegen(stammLeer, einsatz, pr, { art: "ez" }, neu, zeit)); ausReserve = true; }
+  let ausReserve = false;
+  if (rolle === "ldf") { const r = ldfEinbuchen(einsatz, neu, funktion, neu, zeit); p.push(...r.p); ausReserve = r.gezaehlt; }
   const pa = personalVon(einsatz).liste.find((x) => !x.ab && x.ort.art === "ez" && gleicherName(x, alt));
   let altRaus = false;
   if (pa && altRolle === "ldf") { p.push(...personBewegen(stammLeer, einsatz, pa, { art: "reserve" }, neu, zeit)); altRaus = true; }
@@ -261,7 +263,7 @@ export function einsatzUebergeben(einsatz, d, benutzer) {
   const altText = personText(alt || "—", altRolle, altFunktion);
   const neuText = personText(neu, rolle, funktion);
   const kopf = rolle === "ldf" && altRolle !== "ldf" ? `Übernahme durch Lagedienstführer ${neuText} von ${altText}.` : `Übergabe von ${altText} an ${neuText}.`;
-  const zaehlung = ausReserve ? `Zählung: ${neu} aus Reserve auf Wache in die Einsatzzentrale${bleibt ? `, ${alt} bleibt in der Einsatzzentrale` : altRaus ? `, ${alt} zurück in die Reserve` : ""}.`
+  const zaehlung = ausReserve ? `Zählung: ${neu} (${funktionName(funktion)}) in die Einsatzzentrale eingesetzt${bleibt ? `, ${alt} bleibt in der Einsatzzentrale` : altRaus ? `, ${alt} zurück in die Reserve` : ""}.`
     : altRaus ? `Zählung: ${alt} zurück in die Reserve.` : "";
   etbAnhaengen(einsatz, { art: "information", von: alt || "", an: neu, zeit, text: [
     kopf,
@@ -591,6 +593,27 @@ function ruheGruppen(einsatz) {
     else r.push({ zeit: pr.ort.seit, ...leereStaerke(), [pr.funktion]: 1 });
   }
   return r;
+}
+
+/**
+ * Lagedienstführer kommt aus der Bereitschaft (nachalarmiert): wird namentlich mit Funktion erfasst
+ * (Ankunft = jetzt, korrigierbar) und in der Einsatzzentrale eingesetzt. Ist er schon erfasst, wird er nur
+ * in die EZ gebucht. Sitzt er bereits auf einem Fahrzeug oder in der EZ, bleibt es dabei.
+ */
+function ldfEinbuchen(einsatz, name, funktion, benutzer, zeit) {
+  if (!funktion) return { p: [], gezaehlt: false };
+  const pl = personalVon(einsatz);
+  const gleich = (x) => x.name.trim().toLocaleLowerCase("de") === name.trim().toLocaleLowerCase("de");
+  let pr = pl.liste.find((x) => !x.ab && gleich(x));
+  const p = [];
+  if (pr && ["ez", "fahrzeug"].includes(pr.ort.art)) return { p, gezaehlt: false };
+  if (!pr) {
+    pr = { id: pl.naechste_id++, name, pnr: "", funktion, an: zeit, ab: null, ort: { art: "reserve", objekt_id: null, seit: zeit }, zeit_unbekannt: false };
+    pl.liste.push(pr);
+    p.push(eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, "eingetroffen", null, { funktion: funktionName(funktion), an: zeit, pnr: null }, benutzer, "lagedienst"));
+  }
+  p.push(...personBewegen({ objekte: [] }, einsatz, pr, { art: "ez" }, benutzer, zeit));
+  return { p, gezaehlt: true };
 }
 
 /** Abrechnung: Dauer in Minuten (echt) und aufgerundet auf volle 15 Minuten. null, wenn eine Zeit fehlt. */

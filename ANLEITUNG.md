@@ -1,4 +1,12 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.4)
+# FIRECOMMAND auf dem iPad – offline (Version 10.5)
+
+## Neu in Version 10.5 – Lagedienstführer wird gezählt
+
+* **Rolle bestimmt die Funktion:** Supervisor EZ = B III, Lagedienstführer = B IV. Es wird nur noch die Rolle gewählt.
+* Wer als **Lagedienstführer** einen Einsatz eröffnet oder übernimmt, wird automatisch mit Name, B IV und Uhrzeit erfasst
+  und in der **Einsatzzentrale** eingesetzt (zählt in die Ist-Stärke und steht in der Kräfteliste). Bei Übergabe
+  Lagedienstführer → Lagedienstführer geht der bisherige zurück in die Reserve.
+* Übernahme-Briefing wie das Cockpit: Feuerwehr, Rettungsdienst, Einsatzzentrale, Letzte Lagemeldung; „Noch nicht alarmiert“.
 
 ## Neu in Version 10.4 – Nachalarmierung aufgeräumt
 

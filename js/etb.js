@@ -2,7 +2,7 @@
 // Einträge sind nach dem Speichern unveränderlich – Korrekturen nur als neuer Eintrag („Berichtigen“).
 
 import { api } from "./api.js";
-import { ETB_ARTEN, ETB_WEGE, staerkeText } from "./daten/struktur.js";
+import { ETB_ARTEN, ETB_WEGE, fwText, rdText, staerkeText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
 import { merkeRolle, personKurz, rolleBinden, rolleFelder } from "./fuehrung.js";
 import { lagemeldungText } from "./lagemeldung.js";
@@ -261,12 +261,10 @@ export async function uebergabeDialog(ctx, { nurName }) {
   const lage = [...d.etb.eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
   const letzte = [...d.etb.eintraege].reverse().slice(0, 5);
   // Vorgabe: Supervisor übergibt → Lagedienstführer (B IV); sonst gleiche Rolle wie bisher
-  const vorgabe = e.bearbeiter_rolle === "supervisor" || !e.bearbeiter_rolle ? { rolle: "ldf", funktion: "b4" }
-    : { rolle: e.bearbeiter_rolle, funktion: e.bearbeiter_funktion || "b3" };
+  const vorgabe = { rolle: "ldf", funktion: "b4" };   // übernommen wird praktisch immer durch einen Lagedienstführer (B IV)
   const fname = (k) => ({ b3: "B III", b4: "B IV" }[k] || "");
   const c = d.cockpit;
   const minSeit = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
-  const fz34 = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);
   const sheet = dialog({
     klasse: "sheet-gross",
     titel: e.bearbeiter_rolle === "supervisor" ? "Übernahme durch Lagedienstführer" : "Übergabe / Übernahme",
@@ -281,15 +279,15 @@ export async function uebergabeDialog(ctx, { nurName }) {
       </div>
 
       <h4 class="ue-ueberschrift">Briefing</h4>
-      <div class="ue-kz">
-        <div class="kz"><span class="kz-titel">Ist-Stärke</span><b class="kz-wert zahl">${esc(staerkeText(c.ist))}</b></div>
-        <div class="kz"><span class="kz-titel">Fahrzeuge Status 3 und 4</span><b class="kz-wert zahl">${fz34.length}</b>
-          <span class="kz-text">${fz34.length ? esc(fz34.map((f) => f.bezeichnung).join(", ")) : "keine"}</span></div>
-        <div class="kz ${lage ? "" : "warn"}"><span class="kz-titel">Letzte Lagemeldung</span>
+      <div class="ue-kz ue-kz4">
+        <div class="kz"><span class="kz-titel">Feuerwehr</span><b class="kz-wert zahl">${esc(fwText(c.ist))}</b><span class="kz-text">B IV/B III/B I/Ges.</span></div>
+        <div class="kz"><span class="kz-titel">Rettungsdienst</span><b class="kz-wert zahl">${esc(rdText(c.ist))}</b><span class="kz-text">NotSan/RettSan/Ges.</span></div>
+        <div class="kz"><span class="kz-titel">Einsatzzentrale</span><b class="kz-wert zahl">${esc(fwText(c.einsatzzentrale))}</b><span class="kz-text">${c.einsatzzentrale.ns ? `NotSan ${c.einsatzzentrale.ns}` : "ohne Fahrzeug"}</span></div>
+        <div class="kz ${lage && minSeit(lage.zeit) >= 30 ? "warn" : ""}"><span class="kz-titel">Letzte Lagemeldung</span>
           <b class="kz-wert zahl">${lage ? `${esc(uhr(lage.zeit))}` : "–"}</b><span class="kz-text">${lage ? `vor ${minSeit(lage.zeit)} min` : "noch keine"}</span></div>
       </div>
-      <div class="ue-stellen ${offen.length ? "warn" : "ok"}">
-        <b>${offen.length ? `Noch nicht informiert (${offen.length})` : "Alle Stellen informiert"}</b>
+      <div class="ue-stellen">
+        <b>${offen.length ? `Noch nicht alarmiert (${offen.length})` : "Alle Meldestellen alarmiert"}</b>
         ${offen.length ? `<div class="ue-chips">${offen.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}
       </div>
       <div class="ue-letzte"><b>Zuletzt im ETB</b>
@@ -301,12 +299,11 @@ export async function uebergabeDialog(ctx, { nurName }) {
       <button class="knopf knopf-gross" type="button" data-schliessen>Abbrechen</button>
       <button class="knopf knopf-primaer knopf-gross" type="button" data-ok>Übernehmen</button>`,
   });
-  const reserve = d.cockpit.reserve;
   const zaehlung = sheet.querySelector("[data-zaehlung]");
   const zeigeZaehlung = (w) => {
-    const bleibt = e.bearbeiter_rolle === "supervisor" && w.rolle === "ldf";
-    zaehlung.textContent = `${fname(w.funktion)} ${reserve[w.funktion] > 0 ? "aus der Reserve " : ""}→ Einsatzzentrale`
-      + `${e.bearbeiter_funktion ? (bleibt ? ` · ${e.bearbeiter} bleibt gezählt` : ` · ${e.bearbeiter} nicht mehr gezählt`) : ""}`;
+    zaehlung.textContent = w.rolle === "ldf"
+      ? `Wird als ${fname(w.funktion)} mit Uhrzeit erfasst und in der Einsatzzentrale eingesetzt${e.bearbeiter_rolle === "ldf" ? ` · ${e.bearbeiter} zurück in die Reserve` : ` · ${e.bearbeiter} bleibt in der Einsatzzentrale`}`
+      : "Supervisor gehört zur Dienst-Besatzung der Einsatzzentrale – keine zusätzliche Zählung";
   };
   const rolle = rolleBinden(sheet, vorgabe, "ue", zeigeZaehlung);
   zeigeZaehlung(vorgabe);
