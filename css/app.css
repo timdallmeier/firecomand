@@ -1157,3 +1157,16 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .kennzahlen .kz:not(.gross) .kz-text { grid-row: 4; align-self: end; margin-top: 6px; height: 1.4em; }
 .kennzahlen .kz:not(.gross) .kz-wert { align-items: baseline; align-content: end; flex-wrap: nowrap; } .kennzahlen .kz:not(.gross) .kz-wert .kz-neben { margin-left: 10px; }
 .ab-raster { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .fzk-name { min-width: 0; }
+/* V10.2 Cockpit: Einsatzzentrale als Kennzahl, Fahrzeuge nur Status 4 */
+.kz-ez { border-color: rgba(95,155,214,.55); background: #111a24; }
+.kz-ez .kz-titel { display: flex; align-items: center; gap: 8px; }
+.kz-ez-symbol { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--info, #5f9bd6); color: #0c0e11; flex: none; }
+.kz-ez-symbol svg { width: 17px; height: 17px; }
+.kennzahlen .kz.kz-ez .kz-wert { font-size: 34px; }
+.cp-alle { margin-left: auto; min-height: 48px; gap: 10px; font-size: 16px; }
+.cp-alle b { padding: 1px 10px; border-radius: 999px; background: var(--flaeche-3); font-size: 15px; }
+.cp-hinweis { margin: -2px 0 2px; color: var(--text-2); font-size: 15px; }
+.cp-leer { margin: 0; padding: 18px; border: 1px dashed var(--linie-stark); border-radius: 12px; color: var(--text-2); text-align: center; font-size: 16px; }
+.kz-ez { position: relative; }
+.kz-ez .kz-titel { display: block; padding-right: 34px; }
+.kz-ez-symbol { position: absolute; top: 12px; right: 12px; }

@@ -18,7 +18,6 @@ const minutenSeit = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso
 const gleich = (a, b) => a && b && STAERKE_FUNKTIONEN.every((f) => (a[f.key] || 0) === (b[f.key] || 0));
 const summe = (s) => staerkeGesamt(s);
 
-let alleZeigen = false;
 let takt = null;
 
 export function zeigeCockpit(main, ctx) {
@@ -51,11 +50,11 @@ export function zeigeCockpit(main, ctx) {
         <span class="kz-text">${[`${unterwegs + (c.auf_anmarsch.ns || 0)} unterwegs`, summe(c.eingesetzt) ? `${summe(c.eingesetzt)} eingesetzt` : "",
           summe(c.in_ruhe) ? `${summe(c.in_ruhe)} in Ruhe seit ${new Date(c.ruhe[0]?.zeit || Date.now()).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ")}</span>
       </a>
-      <a class="kz" href="#/einsatz/${id}/fahrzeuge">
-        <span class="kz-titel">Fahrzeuge Status 3 und 4</span>
-        <b class="kz-wert zahl">${c.fahrzeuge_im_einsatz}</b>
-        <span class="kz-text">von ${c.fahrzeuge.length}</span>
-      </a>
+      <button class="kz kz-ez" type="button" data-ez>
+        <span class="kz-titel"><span class="kz-ez-symbol" aria-hidden="true">${icon("kraefte", 18)}</span>Einsatzzentrale</span>
+        <b class="kz-wert zahl">${esc(staerkeText(c.einsatzzentrale))}</b>
+        <span class="kz-text">${summe(c.ez_nachalarmiert) || c.ez_nachalarmiert.ns ? `Dienst ${esc(staerkeText(c.ez_dienst))} · ${summe(c.ez_nachalarmiert) + (c.ez_nachalarmiert.ns || 0)} nachalarm.` : "ohne Fahrzeug"}</span>
+      </button>
       <a class="kz ${c.meldestellen_offen ? "warn" : ""}" href="#/einsatz/${id}/etb">
         <span class="kz-titel">Meldestellen offen</span>
         <b class="kz-wert zahl">${c.meldestellen_offen}</b>
@@ -68,18 +67,12 @@ export function zeigeCockpit(main, ctx) {
       </button>
     </section>`;
 
-  // Fahrzeuge: Status 4, dann 3, dann der Rest
-  const rang = (o) => (o.status === 4 ? 0 : o.status === 3 ? 1 : 2);
-  const fz = [...c.fahrzeuge].sort((a, b) => rang(a) - rang(b) || a.bezeichnung.localeCompare(b.bezeichnung, "de", { numeric: true }));
-  const aktiv = fz.filter((o) => IM_EINSATZ.includes(o.status));
-  const ruhend = fz.filter((o) => !IM_EINSATZ.includes(o.status));
-  const klappen = fz.length > ZUKLAPPEN_AB && ruhend.length > 0;
-  const sichtbar = klappen && !alleZeigen ? aktiv : fz;
+  // Fahrzeuge: im Cockpit nur Status 4 (an der Einsatzstelle); alle übrigen auf der Seite „Fahrzeuge“
+  const s4 = c.fahrzeuge.filter((o) => o.status === 4).sort((a, b) => a.bezeichnung.localeCompare(b.bezeichnung, "de", { numeric: true }));
   const kachel = (o) => {
-    // Soll-Hinweis nur, wenn das Fahrzeug im Einsatz ist (Status 3/4) – unbesetzt auf Wache wäre er nur Rauschen
-    const abw = IM_EINSATZ.includes(o.status) && o.sollstaerke && !gleich(o.sollstaerke, o.staerke);
+    const abw = o.sollstaerke && !gleich(o.sollstaerke, o.staerke);
     return `
-      <button class="fzk ${o.status === 4 ? "s4" : o.status === 3 ? "s3" : ""}" type="button" data-fz="${o.id}">
+      <button class="fzk s4" type="button" data-fz="${o.id}">
         ${statusFeld(o.status)}
         <span class="fzk-name">${esc(o.bezeichnung).replace(/-/g, "\u2011")}</span>
         <span class="fzk-stk zahl">${esc(staerkeText(o.staerke))}</span>
@@ -87,30 +80,22 @@ export function zeigeCockpit(main, ctx) {
         ${o.abschnitt_name ? `<span class="fzk-ab">${esc(o.abschnitt_name)}</span>` : ""}
       </button>`;
   };
-  // Einsatzzentrale: „wie ein Fahrzeug, nur ohne Fahrzeug“ – immer vorn, zählt in die Ist-Stärke
-  const ezKachel = `
-      <button class="fzk ez" type="button" data-ez>
-        <span class="st-ziffer ez-symbol" aria-hidden="true">${icon("kraefte", 26)}</span>
-        <span class="fzk-name">Einsatz&shy;zentrale</span>
-        <span class="fzk-stk zahl">${esc(staerkeText(c.einsatzzentrale))}</span>
-      </button>`;
   const fahrzeuge = `
     <section class="cp-block">
-      <div class="cp-kopf"><h2>Fahrzeuge</h2><span class="meta">${laufend ? "Antippen: Status und Besatzung" : ""}</span>
-        <a class="cp-link" href="#/einsatz/${id}/fahrzeuge">Liste bearbeiten</a></div>
-      <div class="fz-raster">${ezKachel}${sichtbar.map(kachel).join("")}</div>
-      ${fz.length ? "" : `<p class="text-2">Noch keine Fahrzeuge in der Liste.</p>`}
-      ${klappen ? `<button class="mehr-zeigen" type="button" data-alle>${alleZeigen ? "Nur Status 3 und 4 zeigen"
-        : `+ ${ruhend.length} weitere Fahrzeuge (${[...new Set(ruhend.map((o) => o.status ?? "–"))].sort().map((s) => `Status ${s}`).join(", ")}) anzeigen`}</button>` : ""}
+      <div class="cp-kopf"><h2>Fahrzeuge an der Einsatzstelle</h2>
+        <a class="knopf cp-alle" href="#/einsatz/${id}/fahrzeuge">Alle Fahrzeuge <b>${c.fahrzeuge.length}</b> <span aria-hidden="true">›</span></a></div>
+      ${s4.length ? `<div class="fz-raster">${s4.map(kachel).join("")}</div>` : `<p class="cp-leer">Derzeit kein Fahrzeug im Status 4.</p>`}
     </section>`;
 
+  const ab4 = c.abrollbehaelter.filter((o) => o.status === 4).sort((a, b) => a.bezeichnung.localeCompare(b.bezeichnung, "de", { numeric: true }));
   const abr = `
     <section class="cp-block">
-      <div class="cp-kopf"><h2>Abrollbehälter</h2><a class="cp-link" href="#/einsatz/${id}/abrollbehaelter">Liste bearbeiten</a></div>
-      ${c.abrollbehaelter.length ? `<div class="ab-raster">${c.abrollbehaelter.map((o) => `
-        <button class="fzk ab ${o.status === 4 ? "s4" : o.status === 3 ? "s3" : ""}" type="button" data-fz="${o.id}">
+      <div class="cp-kopf"><h2>Abrollbehälter an der Einsatzstelle</h2>
+        <a class="knopf cp-alle" href="#/einsatz/${id}/abrollbehaelter">Alle Abrollbehälter <b>${c.abrollbehaelter.length}</b> <span aria-hidden="true">›</span></a></div>
+      ${ab4.length ? `<div class="ab-raster">${ab4.map((o) => `
+        <button class="fzk ab s4" type="button" data-fz="${o.id}">
           ${statusFeld(o.status)}<span class="fzk-name">${esc(o.bezeichnung).replace(/-/g, "\u2011")}</span></button>`).join("")}</div>`
-        : `<p class="text-2">Noch keine Abrollbehälter in der Liste.</p>`}
+        : `<p class="cp-leer">Derzeit kein Abrollbehälter im Status 4.</p>`}
     </section>`;
 
   const bereiche = `
@@ -128,7 +113,6 @@ export function zeigeCockpit(main, ctx) {
     if (!laufend) return toast("Der Einsatz ist beendet – nur Ansicht.");
     ezDialog(ctx);
   });
-  main.querySelector("[data-alle]")?.addEventListener("click", () => { alleZeigen = !alleZeigen; zeigeCockpit(main, ctx); });
   main.querySelectorAll("[data-fz]").forEach((b) => b.addEventListener("click", () => {
     if (!laufend) return toast("Der Einsatz ist beendet – nur Ansicht.");
     const o = [...c.fahrzeuge, ...c.abrollbehaelter].find((x) => x.id === Number(b.dataset.fz));

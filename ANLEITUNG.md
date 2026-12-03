@@ -1,4 +1,10 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.1)
+# FIRECOMMAND auf dem iPad – offline (Version 10.2)
+
+## Neu in Version 10.2 – Cockpit aufgeräumt
+
+* Kennzahl **Einsatzzentrale** (Besatzung, antippen = Besetzen / Dienst-Besatzung) statt „Fahrzeuge Status 3 und 4“.
+* **Fahrzeuge an der Einsatzstelle** und **Abrollbehälter an der Einsatzstelle** zeigen nur Status 4.
+  Alle übrigen über die Knöpfe „Alle Fahrzeuge“ bzw. „Alle Abrollbehälter“ (Status und Besatzung, Liste bearbeiten).
 
 ## Neu in Version 10.1 – Feinschliff
 
