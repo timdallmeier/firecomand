@@ -58,6 +58,9 @@ export const leereStaerke = () => ({ b4: 0, b3: 0, b1: 0, ns: 0 });
 export const staerkeGesamt = (s) => (s ? (s.b4 || 0) + (s.b3 || 0) + (s.b1 || 0) : 0);
 /** Stärke in der Schreibweise der Stärkemeldung: B IV / B III / B I / Gesamt, z. B. "1/1/6/8" – NotSan getrennt dahinter. */
 export const staerkeText = (s) => { const x = { ...leereStaerke(), ...(s || {}) }; return `${x.b4}/${x.b3}/${x.b1}/${staerkeGesamt(x)}${x.ns ? ` · NotSan ${x.ns}` : ""}`; };
+/** Rettungsdienst: NotSan (eigene Funktion) / RettSan (jede B-I-Kraft ist zugleich RettSan) / Gesamt */
+export const rdText = (s) => { const x = { ...leereStaerke(), ...(s || {}) }; return `${x.ns}/${x.b1}/${x.ns + x.b1}`; };
+export const fwText = (s) => { const x = { ...leereStaerke(), ...(s || {}) }; return `${x.b4}/${x.b3}/${x.b1}/${staerkeGesamt(x)}`; };
 /** Sollstärke kurz: "1/1/7" (+ " · NotSan 1") */
 export const sollText = (s) => (s ? `${s.b4 || 0}/${s.b3 || 0}/${s.b1 || 0}${s.ns ? ` · NotSan ${s.ns}` : ""}` : "");
 

@@ -168,7 +168,7 @@ function einsatzLeiste(d) {
       <div class="el-sub">
         <span class="el-ort">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}</span>
         ${laufend ? `<button class="el-person" type="button" data-aktion="bearbeiter" title="Übergabe / Übernahme">${esc(personKurz(e))} ›</button>`
-          : `<span class="el-person-text">${esc(personKurz(e))}</span>`}
+          : `<span class="el-person-text">· ${esc(personKurz(e))}</span>`}
       </div>
     </div>
     ${laufend ? "" : `<p class="meldung info nurlesen">Dieser Einsatz ist beendet. Die Daten sind nur noch zur Ansicht – Lagebericht und Protokoll stehen weiter zur Verfügung.</p>`}`;
@@ -493,7 +493,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "10";
+const APP_VERSION = "10.1";
 
 // Kein Seiten-Zoom (Safari/iPad): Zwei-Finger-Zoom der Seite sperren. Die Einsatzabschnitte
 // zoomen über eigene Zeigerereignisse und sind davon nicht betroffen.

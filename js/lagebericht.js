@@ -2,7 +2,7 @@
 // Enthält nur erfasste Werte – nichts wird ergänzt oder geschätzt.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, sollText, staerkeText } from "./daten/struktur.js";
+import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, rdText, sollText, staerkeText } from "./daten/struktur.js";
 import { personText } from "./fuehrung.js";
 import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
@@ -251,7 +251,8 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
 
   const c = d.cockpit;
   r.unterabschnitt("Kräfte");
-  r.absatz(`Ist-Stärke im Einsatz (B IV / B III / B I / Gesamt · NotSan getrennt):  ${staerkeText(c.ist)}`, { groesse: 11, fett: true });
+  r.absatz(`Ist-Stärke im Einsatz – Feuerwehr (B IV / B III / B I / Gesamt):  ${fwText(c.ist)}`, { groesse: 11, fett: true });
+  r.absatz(`Ist-Stärke im Einsatz – Rettungsdienst (NotSan / RettSan / Gesamt):  ${rdText(c.ist)}   (jede B-I-Kraft zählt zugleich als RettSan)`, { groesse: 11, fett: true });
   r.absatz(`Summe der Fahrzeuge mit Status 3 und 4 sowie der Einsatzzentrale (${staerkeText(c.einsatzzentrale)}, ohne Fahrzeug).`, { groesse: 8.5, farbe: FARBE.grau });
   r.y += 4;
   r.tabelle(

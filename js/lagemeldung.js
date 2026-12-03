@@ -2,7 +2,7 @@
 // Es wird nichts ergänzt oder geschätzt – fehlende Angaben stehen als „nicht erfasst“ im Text.
 
 import { api } from "./api.js";
-import { staerkeText } from "./daten/struktur.js";
+import { fwText, rdText, staerkeText } from "./daten/struktur.js";
 import { personKurz } from "./fuehrung.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
@@ -18,7 +18,7 @@ export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString(
   // Ist-Stärke (Fahrzeuge Status 3/4 + Einsatzzentrale) und Nachalarmierung
   const c = d.cockpit;
   const sum = (x) => x.b4 + x.b3 + x.b1 + (x.ns || 0);
-  zeilen.push(`Ist-Stärke im Einsatz (B IV/B III/B I/Gesamt, NotSan getrennt): ${staerkeText(c.ist)}`);
+  zeilen.push(`Ist-Stärke im Einsatz – Feuerwehr (B IV/B III/B I/Gesamt): ${fwText(c.ist)} · Rettungsdienst (NotSan/RettSan/Gesamt): ${rdText(c.ist)}`);
   if (sum(c.reserve) || sum(c.auf_anmarsch) || sum(c.nachalarmiert) || sum(c.eingesetzt)) {
     zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · auf Anmarsch ${staerkeText(c.auf_anmarsch)} · nachalarmiert ${staerkeText(c.nachalarmiert)} · eingesetzt ${staerkeText(c.eingesetzt)}${sum(c.in_ruhe) ? ` · in Ruhezeit ${staerkeText(c.in_ruhe)}` : ""}`);
   }

@@ -404,7 +404,7 @@ a.knopf { text-decoration: none; color: var(--text); }
 .el-titel { font-size: 18px; font-weight: 650; }
 .el-sub { color: var(--text-2); font-size: 15px; margin-top: 2px; }
 .el-aktionen { display: flex; gap: 8px; flex-wrap: wrap; }
-.nurlesen { margin: -20px 0 0; }
+.nurlesen { margin: 0; }
 
 /* Kräfte mit Plus/Minus */
 .karte.kraft { justify-content: flex-start; gap: 12px; min-height: 0; padding: 16px; }
@@ -1111,3 +1111,49 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 @media (max-width: 900px) {
   .na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: 100px repeat(3, 1fr) 58px 1fr; }
 }
+
+/* ===== V10.2 Feinschliff: einheitliches Raster ===== */
+/* Kennzahlen: Titel immer zweizeilig reserviert und unten ausgerichtet → Zahlen und Zusatztexte auf einer Linie */
+.kennzahlen .kz { display: grid; grid-template-rows: 2.6em auto 1.4em; align-content: stretch; row-gap: 4px; padding: 14px 16px; min-height: 0; }
+.kennzahlen .kz .kz-titel { align-self: end; line-height: 1.3; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+.kennzahlen .kz .kz-wert { font-size: 38px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; align-self: center; }
+.kennzahlen .kz .kz-text { line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ist-Stärke: zwei gleich gebaute Felder */
+.kennzahlen .kz.gross { grid-template-rows: auto auto; row-gap: 10px; }
+.kennzahlen .kz.gross .kz-titel { align-self: start; }
+.ist-felder { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.ist-feld { display: grid; gap: 6px; padding: 12px 16px 14px; border-radius: 12px; background: var(--flaeche-2); border: 1px solid var(--linie); }
+.ist-feld.rd { border-color: rgba(95,155,214,.45); background: #111a24; }
+.ist-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ist-kopf b { font-size: 16px; font-weight: 700; }
+.ist-kopf span { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.ist-feld.rd .ist-kopf b { color: #8cc0f0; }
+.ist-wert { font-size: 46px; line-height: 1; font-weight: 780; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.ist-feld.rd .ist-wert { color: #cfe5fb; }
+/* Fahrzeugkacheln: gleiche Höhe, Name ohne hässliche Trennung */
+.fz-raster { grid-auto-rows: 1fr; }
+.fzk { min-height: 76px; padding: 10px; }
+.fzk-name { overflow-wrap: normal; hyphens: manual; -webkit-hyphens: manual; }
+.fzk.ez .fzk-name { hyphens: manual; -webkit-hyphens: manual; }
+.fzk-stk { font-variant-numeric: tabular-nums; }
+/* Abschnittsköpfe und Bereiche */
+.cp-kopf { min-height: 36px; align-items: center; }
+.cp-bereiche .knopf { min-height: 60px; font-weight: 650; }
+@media (max-width: 1000px) {
+  .ist-wert { font-size: 42px; }
+}
+/* Kennzahlen immer: Ist-Stärke volle Breite, darunter vier gleich breite Kacheln */
+.kennzahlen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kennzahlen .kz.gross { grid-column: 1 / -1; }
+.ist-felder { grid-template-columns: 1fr 1fr; }
+.kz-neben { font-size: 16px; font-weight: 650; color: #8cc0f0; margin-left: 10px; letter-spacing: 0; }
+@media (max-width: 640px) { .kennzahlen { grid-template-columns: 1fr 1fr; } .ist-felder { grid-template-columns: 1fr; } }
+.pers-fkt { width: 78px; min-width: 78px; }
+.pers-name > span:last-child { min-width: 0; }
+/* Kennzahlen: Titel oben bündig, Zahl und Zusatz immer unten bündig – gleiche Linien in allen Kacheln */
+.kennzahlen .kz:not(.gross) { grid-template-rows: auto 1fr auto auto; row-gap: 0; align-items: start; }
+.kennzahlen .kz:not(.gross) .kz-titel { grid-row: 1; align-self: start; min-height: 0; }
+.kennzahlen .kz:not(.gross) .kz-wert { grid-row: 3; align-self: end; margin-top: 10px; line-height: 1; height: 40px; display: flex; align-items: flex-end; }
+.kennzahlen .kz:not(.gross) .kz-text { grid-row: 4; align-self: end; margin-top: 6px; height: 1.4em; }
+.kennzahlen .kz:not(.gross) .kz-wert { align-items: baseline; align-content: end; flex-wrap: nowrap; } .kennzahlen .kz:not(.gross) .kz-wert .kz-neben { margin-left: 10px; }
+.ab-raster { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .fzk-name { min-width: 0; }

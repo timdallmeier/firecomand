@@ -3,6 +3,7 @@
 // Je Einsatz: Stärke (Anzahl B IV / B III / B I, nur Fahrzeuge) und Status (Auswahlleiste).
 // Startwerte in jedem Einsatz: Status 2, Stärke 0/0/0/0.
 
+import { schnellDialog } from "./cockpit.js";
 import { api } from "./api.js";
 import { STAERKE_FUNKTIONEN, STATUS_ERLAUBT, STATUS_WHITEBOARD, fahrzeugstatusText, sollText, staerkeGesamt, staerkeText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
@@ -19,7 +20,7 @@ const staerkeKnopf = (o, gesperrt) => `
   <button class="staerke-knopf ${staerkeGesamt(o.staerke) ? "" : "null"}" type="button" data-staerke="${o.id}" ${gesperrt ? "disabled" : ""}
     aria-label="Stärke ${esc(o.bezeichnung)}: ${staerkeText(o.staerke)}">
     <span class="sk-wert zahl">${staerkeText(o.staerke)}</span>
-    <span class="sk-legende">B IV / B III / B I / Ges.</span>
+    <span class="sk-legende">Besatzung ›</span>
   </button>`;
 
 const sollAbweichung = (o) => [3, 4].includes(o.status) && o.sollstaerke && STAERKE_FUNKTIONEN.some((f) => (o.staerke?.[f.key] || 0) !== (o.sollstaerke[f.key] || 0));
@@ -120,7 +121,7 @@ export async function zeigeObjektSeite(main, ctx, katKey) {
       try { await api.objektStatus(id, Number(b.dataset.status)); await neuZeigen(); } catch (err) { fehler(err.message); }
     }));
     z.querySelector("[data-staerke]")?.addEventListener("click", () => {
-      staerkeDialog(ctx, liste.find((o) => o.id === id));
+      schnellDialog(ctx, liste.find((o) => o.id === id));
     });
   });
   main.querySelectorAll("[data-bearbeiten]").forEach((b) => b.addEventListener("click", () => {

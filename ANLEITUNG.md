@@ -1,4 +1,12 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10)
+# FIRECOMMAND auf dem iPad – offline (Version 10.1)
+
+## Neu in Version 10.1 – Feinschliff
+
+* **Ist-Stärke in zwei Feldern:** Feuerwehr (B IV / B III / B I / Gesamt) und Rettungsdienst (NotSan / RettSan / Gesamt).
+  Jede B-I-Kraft zählt automatisch zugleich als RettSan. Lagemeldung und Lagebericht nennen beide Werte.
+* Kennzahlen-Kacheln auf festem Raster: Titel oben, Zahl und Zusatz immer auf gleicher Höhe.
+* Mehr Abstand zum Hinweis „Einsatz beendet“, keine unschönen Worttrennungen mehr in den Kacheln.
+* Fahrzeugliste: der Stärke-Knopf öffnet dasselbe Fahrzeugfenster wie im Cockpit (Besatzung, Besetzen).
 
 ## Neu in Version 10 – Kräfte mit Namen, Besatzung, Abrechnung
 

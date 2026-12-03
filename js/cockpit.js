@@ -2,7 +2,7 @@
 // zum direkten Antippen (Status + Stärke), unten die Bereiche. Alles wird nur aus erfassten Werten berechnet.
 
 import { api } from "./api.js";
-import { FW_FUNKTIONEN, STAERKE_FUNKTIONEN, STATUS_ERLAUBT, funktionName, staerkeGesamt, staerkeText, sollText } from "./daten/struktur.js";
+import { FW_FUNKTIONEN, STAERKE_FUNKTIONEN, STATUS_ERLAUBT, funktionName, fwText, rdText, staerkeGesamt, staerkeText, sollText } from "./daten/struktur.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 import { icon } from "./symbole.js";
 
@@ -16,7 +16,6 @@ const statusFeld = (s) => `<span class="st-ziffer" style="background:${s === nul
 
 const minutenSeit = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
 const gleich = (a, b) => a && b && STAERKE_FUNKTIONEN.every((f) => (a[f.key] || 0) === (b[f.key] || 0));
-const fwText = (s) => `${s.b4 || 0}/${s.b3 || 0}/${s.b1 || 0}/${staerkeGesamt(s)}`;
 const summe = (s) => staerkeGesamt(s);
 
 let alleZeigen = false;
@@ -39,12 +38,16 @@ export function zeigeCockpit(main, ctx) {
     <section class="kennzahlen">
       <div class="kz gross">
         <span class="kz-titel">Ist-Stärke im Einsatz</span>
-        <div class="kz-zeile"><b class="kz-wert zahl">${esc(fwText(c.ist))}</b>
-          <span class="kz-ns"><span>NotSan</span><b class="zahl">${c.ist.ns || 0}</b></span></div>
+        <div class="ist-felder">
+          <div class="ist-feld"><div class="ist-kopf"><b>Feuerwehr</b><span>B IV / B III / B I / Gesamt</span></div>
+            <b class="ist-wert zahl">${esc(fwText(c.ist))}</b></div>
+          <div class="ist-feld rd"><div class="ist-kopf"><b>Rettungsdienst</b><span>NotSan / RettSan / Gesamt</span></div>
+            <b class="ist-wert zahl">${esc(rdText(c.ist))}</b></div>
+        </div>
       </div>
       <a class="kz" href="#/einsatz/${id}/nachalarmierung">
         <span class="kz-titel">Reserve auf Wache</span>
-        <b class="kz-wert zahl">${reserve}${c.reserve.ns ? `<small> + ${c.reserve.ns} NotSan</small>` : ""}</b>
+        <b class="kz-wert zahl">${reserve}${c.reserve.ns ? `<small class="kz-neben">+ ${c.reserve.ns} NotSan</small>` : ""}</b>
         <span class="kz-text">${[`${unterwegs + (c.auf_anmarsch.ns || 0)} unterwegs`, summe(c.eingesetzt) ? `${summe(c.eingesetzt)} eingesetzt` : "",
           summe(c.in_ruhe) ? `${summe(c.in_ruhe)} in Ruhe seit ${new Date(c.ruhe[0]?.zeit || Date.now()).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ")}</span>
       </a>
@@ -78,7 +81,7 @@ export function zeigeCockpit(main, ctx) {
     return `
       <button class="fzk ${o.status === 4 ? "s4" : o.status === 3 ? "s3" : ""}" type="button" data-fz="${o.id}">
         ${statusFeld(o.status)}
-        <span class="fzk-name">${esc(o.bezeichnung)}</span>
+        <span class="fzk-name">${esc(o.bezeichnung).replace(/-/g, "\u2011")}</span>
         <span class="fzk-stk zahl">${esc(staerkeText(o.staerke))}</span>
         ${abw ? `<span class="fzk-soll zahl">Soll ${esc(sollText(o.sollstaerke))}</span>` : ""}
         ${o.abschnitt_name ? `<span class="fzk-ab">${esc(o.abschnitt_name)}</span>` : ""}
@@ -88,13 +91,12 @@ export function zeigeCockpit(main, ctx) {
   const ezKachel = `
       <button class="fzk ez" type="button" data-ez>
         <span class="st-ziffer ez-symbol" aria-hidden="true">${icon("kraefte", 26)}</span>
-        <span class="fzk-name">Einsatzzentrale</span>
+        <span class="fzk-name">Einsatz&shy;zentrale</span>
         <span class="fzk-stk zahl">${esc(staerkeText(c.einsatzzentrale))}</span>
-        <span class="fzk-ab">ohne Fahrzeug</span>
       </button>`;
   const fahrzeuge = `
     <section class="cp-block">
-      <div class="cp-kopf"><h2>Fahrzeuge</h2><span class="meta">${laufend ? "Antippen: Status und Stärke ändern" : ""}</span>
+      <div class="cp-kopf"><h2>Fahrzeuge</h2><span class="meta">${laufend ? "Antippen: Status und Besatzung" : ""}</span>
         <a class="cp-link" href="#/einsatz/${id}/fahrzeuge">Liste bearbeiten</a></div>
       <div class="fz-raster">${ezKachel}${sichtbar.map(kachel).join("")}</div>
       ${fz.length ? "" : `<p class="text-2">Noch keine Fahrzeuge in der Liste.</p>`}
@@ -107,7 +109,7 @@ export function zeigeCockpit(main, ctx) {
       <div class="cp-kopf"><h2>Abrollbehälter</h2><a class="cp-link" href="#/einsatz/${id}/abrollbehaelter">Liste bearbeiten</a></div>
       ${c.abrollbehaelter.length ? `<div class="ab-raster">${c.abrollbehaelter.map((o) => `
         <button class="fzk ab ${o.status === 4 ? "s4" : o.status === 3 ? "s3" : ""}" type="button" data-fz="${o.id}">
-          ${statusFeld(o.status)}<span class="fzk-name">${esc(o.bezeichnung)}</span></button>`).join("")}</div>`
+          ${statusFeld(o.status)}<span class="fzk-name">${esc(o.bezeichnung).replace(/-/g, "\u2011")}</span></button>`).join("")}</div>`
         : `<p class="text-2">Noch keine Abrollbehälter in der Liste.</p>`}
     </section>`;
 
@@ -180,7 +182,7 @@ function besatzungBinden(ctx, sheet, o) {
   sheet.querySelector("[data-dienst]")?.addEventListener("click", () => dienstDialog(ctx, o, wieder));
 }
 
-function schnellDialog(ctx, o) {
+export function schnellDialog(ctx, o) {
   const istFz = o.kategorie_key === "fahrzeuge";
   const sheet = dialog({
     titel: o.bezeichnung,
