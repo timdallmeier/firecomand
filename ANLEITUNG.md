@@ -1,4 +1,8 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.5)
+# FIRECOMMAND auf dem iPad – offline (Version 10.6)
+
+## Neu in Version 10.6
+
+* ETB-Fenster: Schnellauswahl bei „Von“ / „An“ nur noch **Einsatzleiter** und **Rufbereitschaft AB**; nichts überlappt mehr im Hochformat.
 
 ## Neu in Version 10.5 – Lagedienstführer wird gezählt
 

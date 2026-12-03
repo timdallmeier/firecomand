@@ -140,10 +140,9 @@ function zeitBinden(sheet, id) {
 }
 
 // Schnellauswahl für Von / An: Abschnitte, Führungskräfte, Meldestellen
-function vorschlaege(ctx) {
-  const d = ctx.daten();
-  const liste = ["Lagedienst", ...d.abschnitte.liste.flatMap((a) => [a.name, a.fuehrungskraft].filter(Boolean)), ...d.meldestellen.map((m) => m.name)];
-  return [...new Set(liste)];
+// Schnellauswahl „Von“ / „An“: bewusst nur die zwei häufigsten Partner – alles andere wird eingetippt.
+function vorschlaege() {
+  return ["Einsatzleiter", "Rufbereitschaft AB"];
 }
 
 // ---- Neuer Eintrag / Berichtigung ----------------------------------------------------
@@ -160,7 +159,7 @@ export function etbDialog(ctx, { berichtigt = null, vorlage = null } = {}) {
       ${berichtigt ? `<blockquote class="etb-zitat"><b>Nr. ${berichtigt.nr} · ${esc(uhr(berichtigt.zeit))} · ${esc(artName(berichtigt.art))}</b><br>${zeilen(berichtigt.text)}</blockquote>` : ""}
       <div class="feldgruppe"><label>Art</label><div class="seg umbruch" data-art>
         ${ETB_ARTEN.map((a) => `<button type="button" data-k="${a.key}" aria-pressed="${a.key === art}">${esc(a.name)}</button>`).join("")}</div></div>
-      <div class="zwei-spalten">
+      <div class="zwei-spalten etb-vonan">
         <div class="feldgruppe"><label for="etb-von">Von</label><input id="etb-von" maxlength="80" autocomplete="off" value="${esc(v.von || "")}">${chips("etb-von")}</div>
         <div class="feldgruppe"><label for="etb-an">An</label><input id="etb-an" maxlength="80" autocomplete="off" value="${esc(v.an || "")}">${chips("etb-an")}</div>
       </div>

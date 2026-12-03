@@ -1225,3 +1225,16 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .rolle-seg button { min-height: 54px; font-size: 17px; }
 .seg-zusatz { opacity: .7; font-weight: 500; margin-left: 4px; }
 @media (max-width: 700px) { .ue-kz.ue-kz4 { grid-template-columns: 1fr 1fr; } }
+/* ETB-Fenster: nichts überlappt – Vorschläge umbrechen statt abgeschnitten, Art-Auswahl in festem Raster */
+.etb-vonan .chips { flex-wrap: wrap; overflow: visible; }
+.seg.umbruch[data-art] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.seg.umbruch[data-art] button { min-height: 54px; padding: 4px 6px; line-height: 1.2; white-space: normal; text-align: center; }
+@media (max-width: 900px) {
+  .etb-vonan { grid-template-columns: 1fr; }
+  .seg.umbruch[data-art] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.etb-vonan { grid-template-columns: 1fr; gap: 4px; }
+@media (max-width: 900px) { .seg.umbruch[data-art] { grid-template-columns: repeat(5, minmax(0, 1fr)); } .seg.umbruch[data-art] button { font-size: 15px; min-height: 58px; } }
+.etb-vonan .feldgruppe + .feldgruppe { margin-top: 10px; }
+.etb-vonan { grid-template-columns: 1fr 1fr !important; gap: 12px; } .etb-vonan .feldgruppe + .feldgruppe { margin-top: 0; }
+.etb-vonan { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; justify-content: stretch; width: 100%; }
