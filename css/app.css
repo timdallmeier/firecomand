@@ -1170,3 +1170,39 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .kz-ez { position: relative; }
 .kz-ez .kz-titel { display: block; padding-right: 34px; }
 .kz-ez-symbol { position: absolute; top: 12px; right: 12px; }
+
+/* V10.3 – Kacheln einheitlich neutral; Farbe nur als Warnung (Lagemeldung fällig); „›“ = antippbar */
+.kennzahlen .kz, .kennzahlen .kz.kz-ez, .ist-feld, .ist-feld.rd { background: var(--flaeche); border-color: var(--linie); }
+.ist-feld, .ist-feld.rd { background: var(--flaeche-2); }
+.ist-feld.rd .ist-kopf b, .ist-feld.rd .ist-wert { color: var(--text); }
+.kz-ez-symbol { display: none; }
+.kz-ez .kz-titel { padding-right: 0; }
+.kennzahlen a.kz, .kennzahlen button.kz:not([disabled]) { position: relative; }
+.kennzahlen a.kz .kz-titel, .kennzahlen button.kz:not([disabled]) .kz-titel { padding-right: 22px; }
+.kennzahlen a.kz::after, .kennzahlen button.kz:not([disabled])::after {
+  content: "›"; position: absolute; top: 10px; right: 14px; font-size: 24px; line-height: 1; color: var(--text-2); font-weight: 400; }
+.kennzahlen .kz.warn { border-color: rgba(213,160,59,.75); background: #1e1a10; }
+/* Reserve auf Wache: Zahl + grünes „+“ (Kraft eingetroffen) */
+.na-plus-zelle { justify-content: center; gap: 12px; }
+.na-plus { min-width: 52px; min-height: 48px; font-size: 26px; font-weight: 700; background: #1f6f4a; border-color: #2f9a68; color: #fff; }
+.na-plus:active { background: #2f9a68; }
+.na-hinweis { margin: 6px 4px 10px; color: var(--text-2); font-size: 14.5px; }
+.na-plus-zelle { justify-content: center; gap: 6px; }
+.na-plus-zelle .na-platz { display: inline-block; width: 42px; }
+.na-plus { min-width: 42px; width: 42px; padding: 0; }
+@media (min-width: 901px) { .na-plus-zelle .na-platz, .na-plus { width: 52px; min-width: 52px; } }
+/* V10.3 Nachalarmierung: gleichmäßiger Rhythmus – alle Zeilen gleich hoch, gleiche Abstände, Zahlen gleich groß */
+.na-tabelle { gap: 10px; margin-top: 6px; }
+.na-tabelle .na-zeile:not(.na-kopfzeile) { min-height: 76px; padding: 10px 14px; }
+.na-tabelle .na-zeile.na-kopfzeile { padding: 0 14px; margin-bottom: -2px; }
+.na-tabelle .na-uebergang { min-height: 0; padding: 0 14px; margin: -4px 0; }
+.na-tabelle .na-uebergang .na-pfeil { padding: 2px 0; min-height: 0; font-size: 15px; }
+.na-tabelle .na-zelle b, .na-tabelle .na-gesamt, .na-tabelle .na-zeile.personen .na-zelle b { font-size: 28px; font-weight: 750; min-width: 34px; text-align: center; }
+.na-tabelle .na-gesamt { color: var(--text-2); }
+.na-tabelle .na-ruhe { padding: 0 14px; margin-top: -4px; }
+.na-anwesend { margin-top: 22px; }
+.f24-zeile { padding: 14px 16px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); }
+@media (max-width: 900px) {
+  .na-tabelle .na-zeile:not(.na-kopfzeile), .na-tabelle .na-zeile.na-kopfzeile, .na-tabelle .na-uebergang, .na-tabelle .na-ruhe { padding-left: 8px; padding-right: 8px; }
+  .na-tabelle .na-zelle b, .na-tabelle .na-gesamt, .na-tabelle .na-zeile.personen .na-zelle b { font-size: 24px; min-width: 26px; }
+}

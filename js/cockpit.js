@@ -55,10 +55,10 @@ export function zeigeCockpit(main, ctx) {
         <b class="kz-wert zahl">${esc(staerkeText(c.einsatzzentrale))}</b>
         <span class="kz-text">${summe(c.ez_nachalarmiert) || c.ez_nachalarmiert.ns ? `Dienst ${esc(staerkeText(c.ez_dienst))} · ${summe(c.ez_nachalarmiert) + (c.ez_nachalarmiert.ns || 0)} nachalarm.` : "ohne Fahrzeug"}</span>
       </button>
-      <a class="kz ${c.meldestellen_offen ? "warn" : ""}" href="#/einsatz/${id}/etb">
-        <span class="kz-titel">Meldestellen offen</span>
-        <b class="kz-wert zahl">${c.meldestellen_offen}</b>
-        <span class="kz-text">${c.meldestellen_gesamt ? `von ${c.meldestellen_gesamt}` : "keine Liste"}</span>
+      <a class="kz" href="#/einsatz/${id}/etb">
+        <span class="kz-titel">Meldestellen alarmiert</span>
+        <b class="kz-wert zahl">${c.meldestellen_gesamt ? `${c.meldestellen_gesamt - c.meldestellen_offen}/${c.meldestellen_gesamt}` : "–"}</b>
+        <span class="kz-text">${c.meldestellen_gesamt ? "" : "keine Liste"}</span>
       </a>
       <button class="kz ${lmFaellig ? "warn" : ""}" type="button" ${laufend ? 'data-aktion="lagemeldung"' : "disabled"}>
         <span class="kz-titel">Letzte Lagemeldung</span>

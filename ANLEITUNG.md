@@ -1,4 +1,11 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.2)
+# FIRECOMMAND auf dem iPad – offline (Version 10.3)
+
+## Neu in Version 10.3 – ruhiger und eindeutiger
+
+* Alle Kacheln im gleichen Grundton. „›“ oben rechts = antippbar. Gelb nur noch, wenn die Lagemeldung fällig ist (älter als 30 Minuten).
+* Kennzahl **Meldestellen alarmiert**, z. B. 2/6. Neue Standard-Meldestelle **Rufbereitschaft Umweltschutz** (ab dem nächsten neuen Einsatz).
+* **Nachalarmierung:** Kraft eingetroffen über das grüne **„+“** in der Zeile „Reserve auf Wache“ (Funktion vorgewählt, Name eintragen, Uhrzeit automatisch).
+  Reserve, Eingesetzt und Ruhezeit sind reine Anzeige; die Namensliste über „Anwesende Kräfte mit Namen“ oder direkt über „Fahrzeug besetzen“.
 
 ## Neu in Version 10.2 – Cockpit aufgeräumt
 

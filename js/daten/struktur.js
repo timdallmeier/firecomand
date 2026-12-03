@@ -259,7 +259,7 @@ export function leeresEtb() {
 }
 
 // Zu informierende Stellen (Standardliste je Einsatz, um weitere ergänzbar)
-export const MELDESTELLEN_STANDARD = ["Rufbereitschaft AB", "Rufbereitschaft AS", "Rufbereitschaft WS", "Betroffener Betrieb", "Nachbarbetriebe"];
+export const MELDESTELLEN_STANDARD = ["Rufbereitschaft AB", "Rufbereitschaft AS", "Rufbereitschaft WS", "Rufbereitschaft Umweltschutz", "Betroffener Betrieb", "Nachbarbetriebe"];
 export function standardMeldestellen() {
   return { liste: MELDESTELLEN_STANDARD.map((name, i) => ({ id: i + 1, name, kontakte: [] })), naechste_id: MELDESTELLEN_STANDARD.length + 1 };
 }

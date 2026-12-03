@@ -31,6 +31,12 @@ export function zeigeNachalarmierung(main, ctx) {
 
   const zelle = (z, f) => {
     const w = c[z.cockpit][f.key];
+    // Reserve auf Wache: „+“ = Kraft eingetroffen (Name, Funktion vorgewählt). Weggehen läuft über „Geht“ in der Namensliste.
+    if (z.key === "auf_wache" && laufend) return `<div class="na-zelle na-plus-zelle">
+      <span class="na-platz" aria-hidden="true"></span>
+      <b class="zahl">${w}</b>
+      <button class="knopf na-plus" type="button" data-ankunft="${f.key}" aria-label="${f.name} eingetroffen – Name erfassen">+</button>
+    </div>`;
     if (!z.zaehlen || !laufend) return `<div class="na-zelle"><b class="zahl">${w}</b></div>`;
     return `<div class="na-zelle">
       <button class="knopf" type="button" data-schnell="kraefte_${f.key}|${z.key}|-1" aria-label="${esc(z.name)} ${f.name} minus" ${w ? "" : "disabled"}>−</button>
@@ -57,7 +63,7 @@ export function zeigeNachalarmierung(main, ctx) {
     <div class="seitenkopf">
       <span class="kachel-icon gross">${icon("kraefte", 26)}</span>
       <div><h1 class="seitentitel">Nachalarmierung</h1>
-        <div class="text-2">Rückmeldungen über FACT24 · ab Eintreffen namentlich mit Uhrzeit</div></div>
+        <div class="text-2">Rückmeldungen über FACT24 · grünes „+“ = Kraft eingetroffen (Name, Uhrzeit automatisch)</div></div>
     </div>
     <div class="f24-zeile">
       <span class="text-2">${c.fact24.length ? `Ausgelöst: ${c.fact24.map((x) => `<b>${esc(uhr(x.zeit))} Uhr</b>${x.gruppen?.length ? ` ${esc(x.gruppen.join(", "))}` : ""}`).join(" · ")}`
@@ -68,15 +74,14 @@ export function zeigeNachalarmierung(main, ctx) {
     <section class="na-tabelle">
       <div class="na-zeile na-kopfzeile"><span></span>${FW_FUNKTIONEN.map((f) => `<span>${f.name}</span>`).join("")}<span>Gesamt</span><span class="na-ns">NotSan</span></div>
       ${ZEILEN.map((z) => `
-        ${z.zaehlen ? `<div class="na-zeile">` : `<a class="na-zeile personen ${z.wichtig ? "wichtig" : ""} ${z.gedaempft ? "gedaempft" : ""}" href="#/einsatz/${d.einsatz.id}/anwesend" aria-label="${esc(z.name)} – Namen anzeigen">`}
-          <span class="na-name">${esc(z.name)}${z.zaehlen ? "" : ` <span class="na-mehr">›</span>`}</span>
+        <div class="na-zeile ${z.zaehlen ? "" : "personen"} ${z.wichtig ? "wichtig" : ""} ${z.gedaempft ? "gedaempft" : ""}">
+          <span class="na-name">${esc(z.name)}</span>
           ${FW_FUNKTIONEN.map((f) => zelle(z, f)).join("")}
           <b class="na-gesamt zahl">${staerkeGesamt(c[z.cockpit])}</b>
           <div class="na-ns">${zelle(z, NS)}</div>
-        ${z.zaehlen ? "</div>" : "</a>"}
-        ${z.key === "auf_wache" && laufend ? `<button class="knopf knopf-primaer knopf-gross na-eingetroffen" type="button" data-neu>+ Kraft eingetroffen</button>` : ""}
+        </div>
         ${z.key === "in_ruhe" ? ruheChips : ""}
-        ${z.weiter || z.ankunft ? uebergang(z) : ""}`).join("")}
+        ${z.weiter ? uebergang(z) : ""}`).join("")}
     </section>
     <a class="knopf knopf-gross na-anwesend" href="#/einsatz/${d.einsatz.id}/anwesend">Anwesende Kräfte mit Namen <b>${da.length}</b> <span aria-hidden="true">›</span></a>`;
 
@@ -91,7 +96,6 @@ export function zeigeNachalarmierung(main, ctx) {
     lauf(() => api.umbuchen(kat, von, nach, 1));
   }));
   main.querySelectorAll("[data-ankunft]").forEach((b) => b.addEventListener("click", () => personDialog(ctx, { funktion: b.dataset.ankunft })));
-  main.querySelector("[data-neu]")?.addEventListener("click", () => personDialog(ctx, {}));
 }
 
 /** Eigene Seite: anwesende Kräfte mit Namen – Einsetzen, Ablösen, Einsatzbereit, Geht, Zeiten korrigieren. */
