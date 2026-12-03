@@ -21,8 +21,6 @@ export function zeigeEtb(main, ctx) {
   const d = ctx.daten();
   const t = d.etb;
   const laufend = d.einsatz.status === "laufend";
-  const stellen = d.meldestellen;
-  const offen = stellen.filter((m) => !m.kontakte.length).length;
 
   const eintraege = [...t.eintraege].reverse()
     .filter((x) => filter === "alle" || x.art === filter)
@@ -39,24 +37,6 @@ export function zeigeEtb(main, ctx) {
     ${t.abgeschlossen ? `<p class="meldung info">Abgeschlossen am ${esc(datumZeit(t.abgeschlossen.zeit))} Uhr${t.abgeschlossen.von ? ` von ${esc(t.abgeschlossen.von)}` : ""}.</p>` : ""}
 
     <section class="etb-block">
-      <div class="bereich-kopf"><h2>Wer wurde informiert?</h2>
-        <span class="meta">${stellen.length ? (offen ? `${offen} von ${stellen.length} noch offen` : "alle informiert") : "keine Stellen"}</span></div>
-      <div class="meldeliste">
-        ${stellen.map((m) => {
-          const letzter = m.kontakte[m.kontakte.length - 1];
-          return `
-          <div class="melde-zeile ${letzter ? "erledigt" : "offen"}">
-            <span class="melde-punkt" aria-hidden="true"></span>
-            <div class="melde-name"><b>${esc(m.name)}</b>
-              <span>${letzter ? `informiert ${esc(uhr(letzter.zeit))} Uhr${letzter.durch ? ` · ${esc(letzter.durch)}` : ""}${m.kontakte.length > 1 ? ` · ${m.kontakte.length}×` : ""}` : "noch nicht informiert"}</span></div>
-            ${laufend ? `<button class="knopf ${letzter ? "" : "knopf-primaer"}" type="button" data-informiert="${m.id}">${letzter ? "Erneut informiert" : "Informiert"}</button>` : ""}
-          </div>`;
-        }).join("") || `<p class="text-2" style="margin:0">Für diesen Einsatz ist keine Meldeliste hinterlegt.</p>`}
-      </div>
-      ${laufend ? `<button class="knopf knopf-flach" type="button" data-stelle-neu>${icon("plus", 16)} Stelle hinzufügen</button>` : ""}
-    </section>
-
-    <section class="etb-block">
       <div class="bereich-kopf"><h2>Einträge</h2><span class="meta">neueste oben</span></div>
       <div class="etb-filter">
         <div class="seg" data-filter>
@@ -71,9 +51,6 @@ export function zeigeEtb(main, ctx) {
     </section>`;
 
   main.querySelector("[data-etb-neu]")?.addEventListener("click", () => etbDialog(ctx));
-  main.querySelector("[data-stelle-neu]")?.addEventListener("click", () => stelleDialog(ctx));
-  main.querySelectorAll("[data-informiert]").forEach((b) => b.addEventListener("click", () =>
-    informiertDialog(ctx, stellen.find((m) => m.id === Number(b.dataset.informiert)))));
   main.querySelectorAll("[data-berichtigen]").forEach((b) => b.addEventListener("click", () =>
     etbDialog(ctx, { berichtigt: t.eintraege.find((x) => x.nr === Number(b.dataset.berichtigen)) })));
   main.querySelectorAll("[data-filter] [data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; zeigeEtb(main, ctx); }));
@@ -202,8 +179,8 @@ export function etbDialog(ctx, { berichtigt = null, vorlage = null } = {}) {
 // ---- Meldeliste ----------------------------------------------------------------
 function informiertDialog(ctx, m) {
   const sheet = dialog({
-    titel: `${m.name} informiert`,
-    sub: m.kontakte.length ? `Bereits ${m.kontakte.length}× informiert, zuletzt ${uhr(m.kontakte.at(-1).zeit)} Uhr` : "Wird mit Uhrzeit ins Einsatztagebuch übernommen.",
+    titel: `${m.name} alarmiert`,
+    sub: m.kontakte.length ? `Bereits ${m.kontakte.length}× alarmiert, zuletzt ${uhr(m.kontakte.at(-1).zeit)} Uhr` : "Wird mit Uhrzeit ins Einsatztagebuch übernommen.",
     koerper: `
       <div class="meldung fehler" data-meldung hidden></div>
       <div class="feldgruppe"><label for="mi-durch">Durch</label>
@@ -250,7 +227,7 @@ function stelleDialog(ctx) {
 // ---- Übergabe / Übernahme mit Briefing -------------------------------------------------
 // Wer übernimmt, sieht in einer Minute, was bisher passiert ist: aktuelle Lage (aus den Daten), letzte ETB-Einträge,
 // nicht informierte Stellen und die offenen Punkte der übergebenden Person.
-export async function uebergabeDialog(ctx, { nurName }) {
+export async function uebergabeDialog(ctx, { nurName, hinweis = null, danach = null }) {
   const d = ctx.daten();
   const e = d.einsatz;
   let board;
@@ -269,6 +246,7 @@ export async function uebergabeDialog(ctx, { nurName }) {
     titel: e.bearbeiter_rolle === "supervisor" ? "Übernahme durch Lagedienstführer" : "Übergabe / Übernahme",
     sub: `Bisher: ${personKurz(e)}`,
     koerper: `
+      ${hinweis ? `<p class="meldung warn" style="margin:0">${esc(hinweis)}</p>` : ""}
       <div class="meldung fehler" data-meldung hidden></div>
       <div class="ue-wer">
         <div class="feldgruppe"><label for="ue-name">Wer übernimmt? *</label>
@@ -318,7 +296,45 @@ export async function uebergabeDialog(ctx, { nurName }) {
       merkeRolle(w.rolle, w.funktion);
       dialogSchliessen(true);
       ctx.nachUebergabe(input.value.trim(), neu);
+      if (danach) await danach();
       toast(w.rolle === "ldf" ? `${input.value.trim()} hat als Lagedienstführer übernommen.` : `Einsatz übergeben an ${input.value.trim()}.`);
     } catch (err) { me.textContent = err.message; me.hidden = false; }
   });
+}
+
+// ---- Meldestellen: eigenes Fenster zum Abhaken (Uhrzeit automatisch, ETB-Eintrag automatisch) ----
+export function meldestellenDialog(ctx) {
+  const d = ctx.daten();
+  const laufend = d.einsatz.status === "laufend";
+  const stellen = d.meldestellen;
+  const alarmiert = stellen.filter((m) => m.kontakte.length).length;
+  const sheet = dialog({
+    titel: "Meldestellen",
+    sub: `${alarmiert}/${stellen.length} alarmiert · Uhrzeit und ETB-Eintrag automatisch`,
+    klasse: "sheet-gross ms-sheet",
+    koerper: `<div class="ms-liste">${stellen.map((m) => {
+      const k = m.kontakte[m.kontakte.length - 1];
+      return `<div class="ms-zeile ${k ? "erledigt" : ""}">
+        <div class="ms-name"><b>${esc(m.name)}</b>
+          <span>${k ? `✓ alarmiert ${esc(uhr(k.zeit))} Uhr${m.kontakte.length > 1 ? ` · ${m.kontakte.length}×` : ""}${k.notiz ? ` · ${esc(k.notiz)}` : ""}` : "noch nicht alarmiert"}</span></div>
+        ${laufend ? (k ? `<button class="knopf knopf-flach" type="button" data-ms-vermerk="${m.id}">Vermerk / erneut</button>`
+          : `<button class="knopf knopf-primaer ms-knopf" type="button" data-ms="${m.id}">alarmiert</button>`) : ""}
+      </div>`;
+    }).join("") || `<p class="text-2">Keine Meldestellen hinterlegt.</p>`}</div>
+    <div class="meldung fehler" data-meldung hidden></div>`,
+    fuss: `<div class="ms-fuss">${laufend ? `<button class="knopf knopf-gross" type="button" data-ms-neu>+ Stelle hinzufügen</button>` : "<span></span>"}
+      <button class="knopf knopf-gross ms-fertig" type="button" data-schliessen>Fertig</button></div>`,
+  });
+  sheet.querySelectorAll("[data-ms]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      const neu = await api.meldestelleInformiert(Number(b.dataset.ms), {});
+      ctx.datenSetzen?.(neu);
+      meldestellenDialog(ctx);
+    } catch (err) { b.disabled = false; const me = sheet.querySelector("[data-meldung]"); me.textContent = err.message; me.hidden = false; }
+  }));
+  sheet.querySelectorAll("[data-ms-vermerk]").forEach((b) => b.addEventListener("click", () =>
+    informiertDialog(ctx, stellen.find((m) => m.id === Number(b.dataset.msVermerk)))));
+  sheet.querySelector("[data-ms-neu]")?.addEventListener("click", () => stelleDialog(ctx));
+  document.addEventListener("dialog-geschlossen", () => ctx.neuLaden(), { once: true });
 }

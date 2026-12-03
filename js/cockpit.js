@@ -2,6 +2,7 @@
 // zum direkten Antippen (Status + Stärke), unten die Bereiche. Alles wird nur aus erfassten Werten berechnet.
 
 import { api } from "./api.js";
+import { meldestellenDialog } from "./etb.js";
 import { FW_FUNKTIONEN, STAERKE_FUNKTIONEN, STATUS_ERLAUBT, funktionName, fwText, rdText, staerkeGesamt, staerkeText, sollText } from "./daten/struktur.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 import { icon } from "./symbole.js";
@@ -54,11 +55,11 @@ export function zeigeCockpit(main, ctx) {
         <b class="kz-wert zahl">${esc(staerkeText(c.einsatzzentrale))}</b>
         <span class="kz-text">${summe(c.ez_nachalarmiert) || c.ez_nachalarmiert.ns ? `Dienst ${esc(staerkeText(c.ez_dienst))} · ${summe(c.ez_nachalarmiert) + (c.ez_nachalarmiert.ns || 0)} nachalarm.` : "ohne Fahrzeug"}</span>
       </button>
-      <a class="kz" href="#/einsatz/${id}/etb">
+      <button class="kz" type="button" data-meldestellen>
         <span class="kz-titel">Meldestellen alarmiert</span>
         <b class="kz-wert zahl">${c.meldestellen_gesamt ? `${c.meldestellen_gesamt - c.meldestellen_offen}/${c.meldestellen_gesamt}` : "–"}</b>
         <span class="kz-text">${c.meldestellen_gesamt ? "" : "keine Liste"}</span>
-      </a>
+      </button>
       <button class="kz ${lmFaellig ? "warn" : ""}" type="button" ${laufend ? 'data-aktion="lagemeldung"' : "disabled"}>
         <span class="kz-titel">Letzte Lagemeldung</span>
         <b class="kz-wert zahl">${lmMin === null ? "–" : lmMin}</b>
@@ -108,6 +109,7 @@ export function zeigeCockpit(main, ctx) {
 
   main.innerHTML = ctx.einsatzLeiste() + `<div class="cockpit">${kennzahlen}${fahrzeuge}${abr}${bereiche}</div>`;
 
+  main.querySelector("[data-meldestellen]")?.addEventListener("click", () => meldestellenDialog(ctx));
   main.querySelector("[data-ez]")?.addEventListener("click", () => {
     if (!laufend) return toast("Der Einsatz ist beendet – nur Ansicht.");
     ezDialog(ctx);

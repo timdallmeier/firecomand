@@ -349,7 +349,7 @@ export function meldestelleInformiert(einsatz, id, d = {}, benutzer) {
   const zeit = zeitpunktPruefen(einsatz, d.zeit);
   const erneut = m.kontakte.length > 0;
   const x = etbAnhaengen(einsatz, { art: "information", an: m.name, zeit,
-    text: `${m.name} ${erneut ? "erneut " : ""}informiert${durch ? ` (durch ${durch})` : ""}${notiz ? `: ${notiz}` : "."}` }, benutzer, true);
+    text: `${m.name} ${erneut ? "erneut " : ""}alarmiert${durch ? ` (durch ${durch})` : ""}${notiz ? `: ${notiz}` : "."}` }, benutzer, true);
   m.kontakte.push({ zeit: x.zeit, durch, notiz, etb_nr: x.nr });
   return abschluss(einsatz, [eintrag(einsatz, "einsatz", "meldeliste", `meldestelle:${m.name}`, "informiert", null, x.zeit, benutzer)]);
 }
@@ -581,6 +581,13 @@ function dienstPruefen(gesamt, nach) {
   }
 }
 const differenz = (a, b) => Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, Math.max(0, (a?.[f.key] || 0) - (b?.[f.key] || 0))]));
+/** Führt diese Person gerade als Lagedienstführer den Einsatz? Dann erst übergeben. */
+function fuehrungSperre(einsatz, pr) {
+  if (einsatz.bearbeiter_rolle === "ldf" && !pr.ab && pr.ort.art === "ez"
+      && pr.name.trim().toLocaleLowerCase("de") === String(einsatz.bearbeiter || "").trim().toLocaleLowerCase("de")) {
+    throw new FachFehler(`${pr.name} führt den Einsatz als Lagedienstführer – bitte zuerst übergeben.`);
+  }
+}
 const personKurz = (pr) => `${pr.name} (${funktionName(pr.funktion)})`;
 
 /** Ruhezeit-Gruppen für die Anzeige: Personen, die innerhalb von 2 Minuten abgelöst wurden. */
@@ -713,7 +720,9 @@ function personBewegen(stamm, einsatz, pr, ziel, benutzer, zeit) {
 export function personVerlegen(stamm, einsatz, id, ziel, benutzer) {
   benutzer = benutzerName(benutzer);
   offen(einsatz);
-  return abschluss(einsatz, personBewegen(stamm, einsatz, personFinden(einsatz, id), ziel, benutzer, jetzt()));
+  const pr = personFinden(einsatz, id);
+  fuehrungSperre(einsatz, pr);
+  return abschluss(einsatz, personBewegen(stamm, einsatz, pr, ziel, benutzer, jetzt()));
 }
 
 /** „Fahrzeug besetzen“ / „Einsetzen“: mehrere Personen in einem Schritt. */
@@ -722,6 +731,7 @@ export function personenEinsetzen(stamm, einsatz, ids, ziel, benutzer) {
   offen(einsatz);
   if (!Array.isArray(ids) || !ids.length) throw new FachFehler("Bitte mindestens eine Person auswählen.");
   const personen = ids.map((id) => personFinden(einsatz, id));
+  personen.forEach((pr) => fuehrungSperre(einsatz, pr));
   const kopie = structuredClone(einsatz);
   const zeit = jetzt();
   const p = [];
@@ -744,6 +754,7 @@ export function besatzungSetzen(stamm, einsatz, objektId, ids, benutzer) {
   const zeit = jetzt();
   const p = [];
   const liste = personalVon(kopie).liste;
+  for (const pr of liste.filter((x) => auf(x) && !ids.includes(x.id))) fuehrungSperre(kopie, pr);
   for (const pr of liste.filter((x) => auf(x) && !ids.includes(x.id))) p.push(...personBewegen(stamm, kopie, pr, { art: "reserve" }, benutzer, zeit));
   for (const id of ids) {
     const pr = personFinden(kopie, id);
@@ -761,6 +772,7 @@ export function personGeht(stamm, einsatz, id, benutzer) {
   offen(einsatz);
   const pr = personFinden(einsatz, id);
   if (pr.ab) throw new FachFehler(`${pr.name} ist bereits ausgetragen.`);
+  fuehrungSperre(einsatz, pr);
   const zeit = jetzt();
   const p = personZaehlen(stamm, einsatz, pr, -1, benutzer);
   const vorher = ortText(stamm, pr.ort);

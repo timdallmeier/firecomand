@@ -1238,3 +1238,17 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .etb-vonan .feldgruppe + .feldgruppe { margin-top: 10px; }
 .etb-vonan { grid-template-columns: 1fr 1fr !important; gap: 12px; } .etb-vonan .feldgruppe + .feldgruppe { margin-top: 0; }
 .etb-vonan { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; justify-content: stretch; width: 100%; }
+/* Meldestellen-Fenster */
+.ms-liste { display: grid; gap: 8px; }
+.ms-zeile { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 68px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); }
+.ms-zeile.erledigt { background: #121a16; border-color: rgba(63,174,122,.35); }
+.ms-name { flex: 1; display: grid; gap: 2px; }
+.ms-name b { font-size: 17px; }
+.ms-name span { font-size: 14.5px; color: var(--text-2); }
+.ms-zeile.erledigt .ms-name span { color: #7fd1a6; }
+.ms-knopf { min-width: 140px; min-height: 52px; font-size: 17px; }
+/* Meldestellen-Fenster: Fuß symmetrisch, klar von den „alarmiert“-Knöpfen abgesetzt */
+.ms-sheet .sheet-fuss { padding-top: 16px; }
+.ms-fuss { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ms-fuss .knopf { width: 100%; min-height: 58px; justify-content: center; font-size: 17px; }
+.ms-fertig { background: var(--flaeche-3); border-color: var(--linie-stark); color: var(--text); }

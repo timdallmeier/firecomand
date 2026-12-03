@@ -7,6 +7,7 @@ import { FACT24_GRUPPEN, FW_FUNKTIONEN, fwText as fwT, STAERKE_FUNKTIONEN, funkt
 import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 import { STATUSFARBE } from "./cockpit.js";
+import { uebergabeDialog } from "./etb.js";
 
 const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const NS = STAERKE_FUNKTIONEN.find((f) => f.rd);
@@ -153,6 +154,18 @@ export function zeigeAnwesende(main, ctx) {
     const p = pers.find((x) => x.id === Number(idText));
     if (!p) return;
     if (k === "einsetzen") return einsetzenDialog(ctx, [p]);
+    // Führt diese Person den Einsatz (Lagedienstführer)? Dann zuerst Übergabe, danach die gewählte Aktion.
+    const e = d.einsatz;
+    if (["abloesen", "reserve", "geht"].includes(k) && e.bearbeiter_rolle === "ldf" && p.ort.art === "ez"
+        && p.name.trim().toLowerCase() === String(e.bearbeiter || "").trim().toLowerCase()) {
+      return uebergabeDialog(ctx, {
+        hinweis: `${p.name} führt den Einsatz als Lagedienstführer – bitte zuerst übergeben. Danach wird ${k === "geht" ? "er/sie ausgetragen" : k === "abloesen" ? "er/sie in die Ruhezeit gebucht" : "er/sie in die Reserve gebucht"}.`,
+        danach: async () => {
+          if (k === "geht") return ctx.aktualisiert(await api.personGeht(p.id));
+          if (k === "abloesen") return ctx.aktualisiert(await api.personVerlegen(p.id, { art: "ruhe" }));
+        },
+      });
+    }
     if (k === "geht") return gehtDialog(ctx, p);
     const ziel = { abloesen: { art: "ruhe" }, reserve: { art: "reserve" }, bereit: { art: "reserve" } }[k];
     lauf(async () => {

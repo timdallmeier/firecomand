@@ -1,4 +1,9 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.6)
+# FIRECOMMAND auf dem iPad – offline (Version 10.7)
+
+## Neu in Version 10.7
+
+* **Meldestellen** eigenes Fenster (Kachel „Meldestellen alarmiert“ im Cockpit): je Stelle ein Knopf „alarmiert“ – Uhrzeit und ETB-Eintrag automatisch; „Vermerk / erneut“ und „+ Stelle hinzufügen“. Das ETB zeigt nur noch Einträge.
+* **Ablösung des Lagedienstführers:** Ablösen / Zur Reserve / Geht beim führenden Lagedienstführer öffnet zuerst das Übergabe-Fenster; danach läuft die Aktion automatisch weiter. Ohne Übergabe nicht möglich.
 
 ## Neu in Version 10.6
 
