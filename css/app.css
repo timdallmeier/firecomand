@@ -1022,3 +1022,92 @@ body.im-einsatz.board-modus .kopf { display: flex; }      /* Einsatzabschnitte: 
 /* 9.2 Kein Zoom durch schnelles Tippen (Doppeltipp) – Einsatzabschnitte zoomen weiter selbst (touch-action: none) */
 html, body, * { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* V10 – Personal, NotSan, Besetzen */
+.meldung.warn { background: #2a2210; border: 1px solid rgba(213,160,59,.6); color: var(--text); }
+.kz-zeile { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; }
+.kz-ns { display: inline-flex; align-items: baseline; gap: 8px; padding: 2px 12px; border-radius: 10px; border: 1px solid rgba(95,155,214,.55); background: #121c27; }
+.kz-ns span { font-size: 15px; color: var(--text-2); font-weight: 650; }
+.kz-ns b { font-size: 30px; color: #8cc0f0; }
+.kz-wert small { font-size: 16px; color: #8cc0f0; font-weight: 650; margin-left: 6px; }
+.na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: minmax(110px, 1fr) repeat(3, minmax(130px, 1fr)) 64px minmax(130px, 1fr); }
+.na-tabelle .na-ns { border-left: 2px solid rgba(95,155,214,.45); padding-left: 8px; }
+.na-tabelle .na-kopfzeile .na-ns { color: #8cc0f0; }
+.na-tabelle .na-zeile.personen .na-zelle b { font-size: 26px; }
+.pers-block { margin-top: 18px; }
+.pers-neu { width: 100%; min-height: 64px; font-size: 19px; margin: 4px 0 10px; }
+.pers-titel { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 16px 0 8px; }
+.pers-titel span { display: inline-block; min-width: 26px; text-align: center; padding: 1px 8px; border-radius: 999px; background: var(--flaeche-3); color: var(--text); letter-spacing: 0; }
+.pers { display: flex; align-items: center; gap: 10px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.pers.ns { border-color: rgba(95,155,214,.45); }
+.pers.gegangen { opacity: .75; }
+.pers-name { flex: 1; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: var(--text); font: inherit; font-size: 17px; text-align: left; cursor: pointer; min-height: 52px; padding: 0; }
+.pers-name .text-2 { font-size: 14.5px; }
+.pers-fkt { flex: none; min-width: 66px; text-align: center; padding: 6px 8px; border-radius: 8px; background: var(--flaeche-3); font-weight: 750; font-size: 15px; }
+.pers.ns .pers-fkt, .bes-zeile .pers-fkt.ns { background: #1b3550; color: #cfe5fb; }
+.pers-ort { color: var(--text); font-weight: 600; }
+.pers-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pers-knoepfe .knopf { min-height: 50px; padding: 0 14px; font-size: 15.5px; }
+.pers-weg { margin-top: 12px; }
+.pers-weg summary { cursor: pointer; color: var(--text-2); font-size: 16px; padding: 10px 0; }
+.pers-seg button { min-height: 52px; font-size: 17px; font-weight: 650; }
+.pers-seg button.rd[aria-pressed="true"] { background: #1b3550; color: #cfe5fb; }
+.zeit-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ziel-raster, .wahl-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.fzk.ohne { border-style: dashed; }
+.wahl-knopf { display: grid; gap: 2px; text-align: left; min-height: 64px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-size: 17px; cursor: pointer; }
+.wahl-knopf[aria-pressed="true"] { border-color: var(--akzent); background: #3a1d17; }
+.wahl-knopf.rd[aria-pressed="true"] { border-color: #5f9bd6; background: #13263a; }
+.wahl-knopf[aria-pressed="true"] b::before { content: "✓ "; }
+.besatzung { margin-top: 6px; }
+.bes-zeile { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--linie); }
+.bes-zeile b { flex: 1; font-size: 17px; }
+.bes-zeile .knopf { min-height: 46px; padding: 0 12px; font-size: 15px; }
+.bes-neu { width: 100%; margin-top: 10px; min-height: 56px; }
+.bes-neu .text-2 { margin-left: 6px; font-weight: 500; }
+.stk-zeile.rd { margin-top: 6px; padding-top: 10px; border-top: 1px dashed rgba(95,155,214,.5); }
+.stk-zeile.rd span { color: #8cc0f0; }
+@media (max-width: 900px) {
+  .na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: 88px repeat(3, 1fr) 46px 1fr; gap: 5px; }
+  .na-tabelle .na-ns { padding-left: 4px; }
+  .pers { flex-wrap: wrap; }
+  .pers-knoepfe { width: 100%; }
+  .pers-knoepfe .knopf { flex: 1; }
+}
+@media (max-width: 900px) {
+  .na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: 104px repeat(3, 1fr) 42px 1fr; gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .na-name { font-size: 14px; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+  .na-zelle { gap: 3px; }
+  .na-zelle .knopf { min-width: 40px; }
+  .na-zelle b { min-width: 26px; font-size: 22px; }
+  .na-tabelle .na-kopfzeile span { font-size: 14px; }
+}
+
+/* V10.1 – schlanke Nachalarmierung, Besatzung Dienst + Nachalarmiert */
+a.na-zeile { color: inherit; text-decoration: none; cursor: pointer; }
+a.na-zeile:hover { border-color: var(--linie-stark); }
+.na-mehr { color: var(--text-2); font-weight: 400; }
+.na-eingetroffen { width: 100%; min-height: 58px; margin: 8px 0 10px; font-size: 18px; }
+.na-anwesend { width: 100%; margin-top: 16px; justify-content: space-between; min-height: 60px; font-size: 18px; }
+.na-anwesend b { margin-left: auto; margin-right: 10px; padding: 2px 12px; border-radius: 999px; background: var(--flaeche-3); }
+.bs-zahlen { display: grid; grid-template-columns: repeat(3, 1fr) 1fr 1fr; gap: 8px; }
+.bs-zahlen > div { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--flaeche-2); border: 1px solid var(--linie); }
+.bs-zahlen span { font-size: 14px; color: var(--text-2); font-weight: 650; }
+.bs-zahlen b { font-size: 30px; }
+.bs-zahlen .ges { background: var(--flaeche-3); }
+.bs-zahlen .ns { border-color: rgba(95,155,214,.55); background: #121c27; }
+.bs-zahlen .ns b, .bs-zahlen .ns span { color: #8cc0f0; }
+.bs-soll { margin: 8px 0 0; font-size: 16px; font-weight: 650; }
+.bs-teile { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linie); margin-top: 4px; font-size: 16px; }
+.bs-teile > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bs-teile > div > .text-2:first-child { min-width: 110px; }
+.bs-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--flaeche-2); font-weight: 600; }
+.bs-name .pers-fkt { min-width: 0; padding: 3px 8px; font-size: 13px; }
+.bs-name.ns .pers-fkt { background: #1b3550; color: #cfe5fb; }
+.bs-knoepfe { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 12px; }
+.bs-knoepfe .knopf { min-height: 60px; justify-content: center; }
+.bs-zusatz { font-weight: 500; font-size: 14px; opacity: .75; margin-left: 6px; }
+.bs-teile .bs-name { flex: 0 0 auto; width: auto; }
+@media (max-width: 900px) {
+  .na-tabelle .na-zeile, .na-tabelle .na-uebergang { grid-template-columns: 100px repeat(3, 1fr) 58px 1fr; }
+}

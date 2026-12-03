@@ -2,8 +2,8 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9 } from "./migration.js";
-import { FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, STATUS_ERLAUBT,
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10 } from "./migration.js";
+import { FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, PERSONAL_ORTE, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
@@ -37,7 +37,8 @@ function stammPruefen(q) {
     }
     s.objekte.push({ id: o.id, kategorie_key: k.key, bezeichnung: o.bezeichnung, funkrufname: o.funkrufname || "", aktiv: o.aktiv !== false,
       version: Number.isInteger(o.version) ? o.version : 1, herkunft: o.herkunft === "initial" ? "initial" : "manuell",
-      sollstaerke: soll ? Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, soll[f.key] || 0])) : null });
+      sollstaerke: soll ? Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, soll[f.key] || 0])) : null,
+      erstausruecker: k.key === "fahrzeuge" && o.erstausruecker === true });
   }
   const maxObj = Math.max(0, ...s.objekte.map((o) => o.id));
   s.naechste_objekt_id = Math.max(maxObj + 1, Number.isInteger(q.naechste_objekt_id) ? q.naechste_objekt_id : 1);
@@ -133,10 +134,7 @@ function einsatzPruefen(e, stamm) {
   const ez = e.stand?.einsatzzentrale || {};
   if (!STAERKE_FUNKTIONEN.every((f) => istZahl(ez[f.key] ?? 0) && (ez[f.key] ?? 0) <= 999)) ablehnen(`Einsatz ${e.nummer}: ungültige Stärke der Einsatzzentrale.`);
   stand.einsatzzentrale = Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, ez[f.key] || 0]));
-  const ruhe = Array.isArray(e.stand?.ruhe) ? e.stand.ruhe : [];
-  if (ruhe.some((g) => !istZeit(g?.zeit) || !STAERKE_FUNKTIONEN.every((f) => istZahl(g[f.key] ?? 0)))) ablehnen(`Einsatz ${e.nummer}: ungültige Ruhezeit-Angaben.`);
-  stand.ruhe = ruhe.map((g) => ({ zeit: g.zeit, ...Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, g[f.key] || 0])) }))
-    .filter((g) => g.b4 + g.b3 + g.b1 > 0);
+  stand.personal = personalPruefen(e.stand?.personal, e.nummer, stamm);
   const f24 = Array.isArray(e.stand?.fact24) ? e.stand.fact24 : [];
   if (f24.some((x) => !istZeit(x?.zeit))) ablehnen(`Einsatz ${e.nummer}: ungültige FACT24-Angaben.`);
   stand.fact24 = f24.map((x) => ({ zeit: x.zeit, von: typeof x.von === "string" ? x.von.slice(0, 60) : null,
@@ -155,9 +153,29 @@ function einsatzPruefen(e, stamm) {
       return { name: f.name, rolle: ROLLEN.some((r) => r.key === f.rolle) ? f.rolle : null,
         funktion: FUEHRUNGS_FUNKTIONEN.includes(f.funktion) ? f.funktion : null, von: f.von, bis: f.bis ?? null };
     }),
+    els_nummer: typeof e.els_nummer === "string" && e.els_nummer.trim() ? e.els_nummer.slice(0, 40) : null,
     startbestand: e.startbestand === "standarddaten" ? "standarddaten" : "leer",
     stand, letzte_aenderung: typeof e.letzte_aenderung === "string" ? e.letzte_aenderung : e.beginn,
   };
+}
+
+function personalPruefen(q, nr, stamm) {
+  const r = { liste: [], naechste_id: 1 };
+  if (!q) return r;
+  const fehler = () => ablehnen(`Einsatz ${nr}: Liste der anwesenden Kräfte ist fehlerhaft.`);
+  if (!Array.isArray(q.liste)) fehler();
+  let max = 0;
+  for (const x of q.liste) {
+    if (!Number.isInteger(x?.id) || !istText(x.name, 60) || !x.name.trim() || !istText(x.pnr ?? "", 20)
+      || !STAERKE_FUNKTIONEN.some((f) => f.key === x.funktion) || (x.an !== null && !istZeit(x.an)) || (x.ab !== null && x.ab !== undefined && !istZeit(x.ab))
+      || !PERSONAL_ORTE.includes(x.ort?.art) || !istZeit(x.ort.seit)
+      || (x.ort.art === "fahrzeug" && !stamm.objekte.some((o) => o.id === x.ort.objekt_id))) fehler();
+    max = Math.max(max, x.id);
+    r.liste.push({ id: x.id, name: x.name, pnr: x.pnr || "", funktion: x.funktion, an: x.an, ab: x.ab ?? null,
+      ort: { art: x.ort.art, objekt_id: x.ort.art === "fahrzeug" ? x.ort.objekt_id : null, seit: x.ort.seit }, zeit_unbekannt: !!x.zeit_unbekannt });
+  }
+  r.naechste_id = Math.max(max + 1, Number.isInteger(q.naechste_id) ? q.naechste_id : 1);
+  return r;
 }
 
 const istZeit = (v) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
@@ -214,7 +232,7 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5, 6, 7, 8].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6, 7, 8, 9].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
@@ -223,7 +241,8 @@ export function sicherungPruefen(roh) {
     if (d.schema <= 5) protokollRoh.push(...migriereV5zuV6(d.stamm, d.einsaetze));
     if (d.schema <= 6) protokollRoh.push(...migriereV6zuV7(d.stamm, d.einsaetze));
     if (d.schema <= 7) protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV8zuV9(d.stamm, d.einsaetze));
+    if (d.schema <= 8) protokollRoh.push(...migriereV8zuV9(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV9zuV10(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }

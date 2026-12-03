@@ -14,13 +14,13 @@ import { FACT24_GRUPPEN,
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
   LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ROLLEN, FUEHRUNGS_FUNKTIONEN, rolleName, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
-  leererEinsatzstand,
+  leererEinsatzstand, leeresPersonal, funktionName, ABRECHNUNG_TAKT_MIN, EZ_DIENST_START,
 } from "./struktur.js";
 
 export const MAX_MENGE = 1000000;
 const MAX_TEXT = { bearbeiter: 60, funkrufname: 40, bezeichnung: 60, standort: 120, bemerkungen: 1000, stichwort: 80, ort: 120, bemerkung: 500,
   name: 60, text: 300, label: 60, groesse: 60, fuehrungskraft: 60,
-  etb_text: 4000, etb_partner: 80, meldestelle: 60, durch: 60, notiz: 300, offene_punkte: 1000 };
+  etb_text: 4000, etb_partner: 80, pnr: 20, meldestelle: 60, durch: 60, notiz: 300, offene_punkte: 1000 };
 
 export class FachFehler extends Error { constructor(m) { super(m); this.status = 400; } }
 export class NichtGefunden extends Error { constructor(m) { super(m); this.status = 404; } }
@@ -74,7 +74,21 @@ function mengen(einsatz, katKey) {
   // Nachalarmierung (Kräfte) zählt sofort ab 0 – kein „nicht erfasst“, kein Bestätigungsschritt
   if (katKey.startsWith("kraefte_")) for (const s of STATUS.kraefte) m[s.key] = 0;
   for (const [s, e] of Object.entries(einsatz.stand.bestand[katKey] || {})) m[s] = e.menge;
+  // Ab „Reserve auf Wache“ zählt die App aus den namentlich erfassten Personen
+  if (katKey.startsWith("kraefte_")) {
+    const f = katKey.slice(8);
+    const da = personalVon(einsatz).liste.filter((p) => !p.ab && p.funktion === f);
+    m.auf_wache = da.filter((p) => p.ort.art === "reserve").length;
+    m.eingesetzt = da.filter((p) => ["fahrzeug", "ez", "ohne"].includes(p.ort.art)).length;
+    m.in_ruhe = da.filter((p) => p.ort.art === "ruhe").length;
+  }
   return m;
+}
+const PERSONEN_STATUS = ["auf_wache", "eingesetzt", "in_ruhe"];
+function personenStatusSperre(katKey, ...status) {
+  if (katKey.startsWith("kraefte_") && status.some((s) => PERSONEN_STATUS.includes(s))) {
+    throw new FachFehler("Ab „Reserve auf Wache“ werden Kräfte namentlich erfasst – bitte über „+ Kraft eingetroffen“ bzw. die Liste „Anwesende Kräfte“.");
+  }
 }
 
 function eintrag(einsatz, bereich, katKey, ziel, aktion, alt, neu, benutzer, quelle = "manuell") {
@@ -122,6 +136,15 @@ export function einsatzAnlegen(stamm, daten, benutzer, optionen = {}) {
   const eintraege = [eintrag(einsatz, "einsatz", "einsatz", "einsatz", "angelegt", null,
     { nummer: einsatz.nummer, art: art.name, stichwort, ort, bemerkung }, benutzer)];
   if (optionen.standarddaten) eintraege.push(...standarddatenAnwenden(stamm, einsatz, benutzer));
+  // Dienst-Besatzung: Einsatzzentrale 0/1/4 (Supervisor inklusive), Erstausrücker mit ihrer Sollstärke
+  einsatz.stand.einsatzzentrale = { ...EZ_DIENST_START };
+  eintraege.push(eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "erfasst", null, { staerke: { ...EZ_DIENST_START } }, benutzer, "dienst_start"));
+  for (const o of stamm.objekte.filter((x) => x.aktiv && x.kategorie_key === "fahrzeuge" && x.erstausruecker && x.sollstaerke)) {
+    if (einsatz.stand.objekt_status[o.id]) continue;
+    const staerke = { ...leereStaerke(), ...o.sollstaerke };
+    einsatzwertSetzen(einsatz, o, { staerke });
+    eintraege.push(katEintrag(einsatz, kategorie("fahrzeuge"), `objekt:${o.bezeichnung}`, "erfasst", null, { staerke }, benutzer, "dienst_start"));
+  }
   etbAnhaengen(einsatz, { art: "information", text: `Einsatz eröffnet: ${einsatz.nummer} · ${art.name} · ${stichwort} · ${ort}.`, zeit: beginn }, benutzer, true);
   stamm.naechste_einsatz_id += 1;
   stamm.einsatz_zaehler[jahr] = lfd;
@@ -137,7 +160,8 @@ export function standarddatenAnwenden(stamm, einsatz, benutzer) {
   if (!sd) throw new FachFehler("Es ist noch kein Standarddatensatz hinterlegt.");
   const paket = {};
   for (const [k, werte] of Object.entries(sd.mengen || {})) {
-    paket[k] = Object.fromEntries(Object.entries(werte).map(([s, v]) => [s, { neu: v, erwartet: null }]));
+    const eintragbar = Object.entries(werte).filter(([s]) => !(k.startsWith("kraefte_") && PERSONEN_STATUS.includes(s)));
+    if (eintragbar.length) paket[k] = Object.fromEntries(eintragbar.map(([s, v]) => [s, { neu: v, erwartet: null }]));
   }
   const eintraege = Object.keys(paket).length ? bestaendeUebernehmen(einsatz, paket, benutzer, "standarddatensatz") : [];
   for (const [id, w] of Object.entries(sd.objekte || {})) {
@@ -163,16 +187,6 @@ function rolleFunktionPruefen(rolle, funktion) {
   if (funktion !== null && funktion !== undefined && !FUEHRUNGS_FUNKTIONEN.includes(funktion)) throw new FachFehler("Funktion bitte als B III oder B IV angeben.");
   return { rolle: rolle ?? null, funktion: funktion ?? null };
 }
-// Bearbeiter zählt in der Zeile Einsatzzentrale (ohne Fahrzeug) – protokolliert
-function ezZaehlen(einsatz, funktion, delta, grund, benutzer) {
-  if (!funktion) return [];
-  const ez = (einsatz.stand.einsatzzentrale ||= leereStaerke());
-  const alt = { ...ez };
-  if (ez[funktion] + delta < 0) return [];
-  ez[funktion] += delta;
-  return [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...ez } }, benutzer, grund)];
-}
-
 /**
  * Erster Bearbeiter (beim Eröffnen) – oder nur Korrektur der Schreibweise des Namens.
  * Mit Funktion zählt die Person automatisch in der Einsatzzentrale.
@@ -196,8 +210,7 @@ export function einsatzBearbeiterSetzen(einsatz, name, benutzer, daten = {}) {
   einsatz.bearbeiter_funktion = funktion;
   fuehrung.push({ name: neu, rolle, funktion, von: jetzt(), bis: null });
   etbAnhaengen(einsatz, { art: "information", text: `Einsatz wird bearbeitet von ${personText(neu, rolle, funktion)}.` }, neu, true);
-  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "erfasst", null, personText(neu, rolle, funktion), neu),
-    ...ezZaehlen(einsatz, funktion, 1, "bearbeiter", neu)]);
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "bearbeiter", "erfasst", null, personText(neu, rolle, funktion), neu)]);
 }
 
 /**
@@ -224,20 +237,17 @@ export function einsatzUebergeben(einsatz, d, benutzer) {
   const p = [];
 
   // Zählung umbuchen
+  // Zählung: Der Supervisor gehört zur Dienst-Besatzung der Einsatzzentrale (0/1/4).
+  // Der Lagedienstführer kommt über die Nachalarmierung: Steht er namentlich in der Reserve, wechselt er in die EZ.
   let ausReserve = false;
-  if (funktion) {
-    const kat = kategorie(`kraefte_${funktion}`);
-    const m = mengen(einsatz, kat.key);
-    if (m.auf_wache > 0) {
-      einsatz.stand.bestand[kat.key] ||= {};
-      einsatz.stand.bestand[kat.key].auf_wache = { menge: m.auf_wache - 1, am: zeit, von: neu };
-      p.push(katEintrag(einsatz, kat, "menge:auf_wache", "umgebucht", m.auf_wache, m.auf_wache - 1, neu, "uebernahme"));
-      ausReserve = true;
-    }
-    p.push(...ezZaehlen(einsatz, funktion, 1, "uebernahme", neu));
-  }
-  const bleibt = altRolle === "supervisor" && rolle === "ldf";
-  if (!bleibt) p.push(...ezZaehlen(einsatz, altFunktion, -1, "uebergabe", neu));
+  const gleicherName = (x, n) => x.name.trim().toLocaleLowerCase("de") === String(n || "").trim().toLocaleLowerCase("de");
+  const stammLeer = { objekte: [] };
+  const pr = personalVon(einsatz).liste.find((x) => !x.ab && x.ort.art === "reserve" && gleicherName(x, neu));
+  if (pr) { p.push(...personBewegen(stammLeer, einsatz, pr, { art: "ez" }, neu, zeit)); ausReserve = true; }
+  const pa = personalVon(einsatz).liste.find((x) => !x.ab && x.ort.art === "ez" && gleicherName(x, alt));
+  let altRaus = false;
+  if (pa && altRolle === "ldf") { p.push(...personBewegen(stammLeer, einsatz, pa, { art: "reserve" }, neu, zeit)); altRaus = true; }
+  const bleibt = altRolle === "supervisor";
 
   // Verlauf der Führung
   const fuehrung = (einsatz.fuehrung ||= []);
@@ -251,7 +261,8 @@ export function einsatzUebergeben(einsatz, d, benutzer) {
   const altText = personText(alt || "—", altRolle, altFunktion);
   const neuText = personText(neu, rolle, funktion);
   const kopf = rolle === "ldf" && altRolle !== "ldf" ? `Übernahme durch Lagedienstführer ${neuText} von ${altText}.` : `Übergabe von ${altText} an ${neuText}.`;
-  const zaehlung = funktion ? `Zählung: ${neu} ${ausReserve ? "aus Reserve auf Wache " : ""}in die Einsatzzentrale${bleibt ? `, ${alt} bleibt in der Einsatzzentrale gezählt` : altFunktion ? `, ${alt} nicht mehr gezählt` : ""}.` : "";
+  const zaehlung = ausReserve ? `Zählung: ${neu} aus Reserve auf Wache in die Einsatzzentrale${bleibt ? `, ${alt} bleibt in der Einsatzzentrale` : altRaus ? `, ${alt} zurück in die Reserve` : ""}.`
+    : altRaus ? `Zählung: ${alt} zurück in die Reserve.` : "";
   etbAnhaengen(einsatz, { art: "information", von: alt || "", an: neu, zeit, text: [
     kopf,
     `Noch nicht informiert: ${offenStellen.length ? offenStellen.join(", ") : "keine"}.`,
@@ -350,6 +361,7 @@ export function einsatzzentraleSetzen(einsatz, funktion, delta, benutzer) {
   const ez = (einsatz.stand.einsatzzentrale ||= leereStaerke());
   const alt = { ...ez };
   if (ez[f.key] + delta < 0) throw new FachFehler("Weniger als 0 ist nicht möglich.");
+  dienstPruefen({ ...ez, [f.key]: ez[f.key] + delta }, nachalarmiertAuf(einsatz, null));
   if (ez[f.key] + delta > 999) throw new FachFehler("Wert ist unplausibel hoch.");
   ez[f.key] += delta;
   return abschluss(einsatz, [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...ez } }, benutzer)]);
@@ -383,10 +395,12 @@ function cockpitDaten(stamm, einsatz) {
   const lage = [...etbVon(einsatz).eintraege].reverse().find((x) => x.art === "lage" && !x.berichtigt_durch);
   const stellen = meldeVon(einsatz).liste;
   return {
-    fahrzeuge: fz, abrollbehaelter: ab, ist, einsatzzentrale: { ...ez },
+    fahrzeuge: fz, abrollbehaelter: ab, ist, einsatzzentrale: { ...leereStaerke(), ...ez },
+    ez_nachalarmiert: nachalarmiertAuf(einsatz, null), ez_dienst: differenz(ez, nachalarmiertAuf(einsatz, null)),
     fahrzeuge_im_einsatz: imEinsatz.length,
     nachalarmiert: nach("nachalarmiert"), auf_anmarsch: nach("auf_anmarsch"), reserve: nach("auf_wache"), eingesetzt: nach("eingesetzt"),
-    in_ruhe: nach("in_ruhe"), ruhe: structuredClone(ruheVon(einsatz)),
+    in_ruhe: nach("in_ruhe"), ruhe: ruheGruppen(einsatz),
+    personal: personalAnsicht(einsatz),
     fact24: structuredClone(einsatz.stand.fact24 || []),
     letzte_lagemeldung: lage ? { nr: lage.nr, zeit: lage.zeit } : null,
     meldestellen_offen: stellen.filter((m) => !m.kontakte.length).length, meldestellen_gesamt: stellen.length,
@@ -409,6 +423,13 @@ export function einsatzBeenden(stamm, einsatz, benutzer) {
     if (o.aktiv && !einsatz.stand.objekt_status[o.id]) einsatzwertSetzen(einsatz, o, {});
   }
   const ende = jetzt();
+  // Noch anwesende Kräfte mit Einsatzende austragen (Abrechnung vollständig). Fahrzeugstärken bleiben festgeschrieben.
+  const ausgetragen = [];
+  for (const pr of personalVon(einsatz).liste.filter((x) => !x.ab)) {
+    pr.ab = ende;
+    pr.ort = { art: "weg", objekt_id: null, seit: ende };
+    ausgetragen.push(eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, "ausgetragen", null, `${ende} (Einsatzende)`, benutzer));
+  }
   etbAnhaengen(einsatz, { art: "information", text: "Einsatz beendet. Einsatztagebuch abgeschlossen.", zeit: ende }, benutzer, true);
   etbVon(einsatz).abgeschlossen = { zeit: ende, von: benutzer || einsatz.bearbeiter || null };
   const fl = (einsatz.fuehrung ||= []);
@@ -416,7 +437,7 @@ export function einsatzBeenden(stamm, einsatz, benutzer) {
   einsatz.status = "beendet";
   einsatz.ende = ende;
   einsatz.beendet_von = benutzer;
-  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "einsatz", "beendet", "laufend", "beendet", benutzer)]);
+  return abschluss(einsatz, [...ausgetragen, eintrag(einsatz, "einsatz", "einsatz", "einsatz", "beendet", "laufend", "beendet", benutzer)]);
 }
 
 export function einsatzKurz(e) {
@@ -531,35 +552,249 @@ export function uebersicht(stamm, einsatz) {
   };
 }
 
-// ---- Ruhezeit: Gruppen mit Uhrzeit („seit 12:10 – 2 B I, 1 B III“) --------------
-// Jede Gruppe = Kräfte, die zur selben Zeit (± 2 Minuten) in Ruhezeit gingen. „einsatzbereit“ nimmt aus der ältesten.
-const ruheVon = (e) => (e.stand.ruhe ||= []);
-function ruheAendern(einsatz, funktion, delta, benutzer) {
-  const r = ruheVon(einsatz);
-  const name = STAERKE_FUNKTIONEN.find((f) => f.key === funktion)?.name || funktion;
-  if (delta > 0) {
-    const letzte = r[r.length - 1];
-    const jetztZ = jetzt();
-    if (letzte && Date.now() - Date.parse(letzte.zeit) < 2 * 60000) letzte[funktion] = (letzte[funktion] || 0) + delta;
-    else r.push({ zeit: jetztZ, b4: 0, b3: 0, b1: 0, [funktion]: delta });
-    etbAnhaengen(einsatz, { art: "information", text: `${delta} ${name} abgelöst – in Ruhezeit.` }, benutzer, true);
-  } else {
-    let rest = -delta;
-    for (const g of r) {
-      while (rest > 0 && g[funktion] > 0) { g[funktion] -= 1; rest -= 1; }
-      if (!rest) break;
-    }
-    for (let i = r.length - 1; i >= 0; i--) if (!(r[i].b4 + r[i].b3 + r[i].b1)) r.splice(i, 1);
-    etbAnhaengen(einsatz, { art: "information", text: `${-delta} ${name} aus der Ruhezeit wieder einsatzbereit.` }, benutzer, true);
+// ---- Personal: nachalarmierte Kräfte ab Eintreffen (Name, Funktion, Zeiten) --------------
+const personalVon = (e) => (e.stand.personal ||= leeresPersonal());
+const ORT_NAME = { reserve: "Reserve auf Wache", ez: "Einsatzzentrale", ohne: "eingesetzt ohne Fahrzeug", ruhe: "Ruhezeit", weg: "gegangen" };
+function ortText(stamm, ort) {
+  if (ort.art === "fahrzeug") return stamm?.objekte.find((o) => o.id === ort.objekt_id)?.bezeichnung || "Fahrzeug";
+  return ORT_NAME[ort.art] || ort.art;
+}
+function personFinden(einsatz, id) {
+  const pr = personalVon(einsatz).liste.find((x) => x.id === id);
+  if (!pr) throw new NichtGefunden("Diese Person ist nicht (mehr) erfasst.");
+  return pr;
+}
+/** Namentlich erfasste (nachalarmierte) Kräfte an einem Ort: Fahrzeug (objekt_id) oder Einsatzzentrale (null). */
+function nachalarmiertAuf(einsatz, objektId) {
+  const s = leereStaerke();
+  for (const p of personalVon(einsatz).liste) {
+    if (p.ab) continue;
+    if (objektId === null ? p.ort.art === "ez" : p.ort.art === "fahrzeug" && p.ort.objekt_id === objektId) s[p.funktion] += 1;
+  }
+  return s;
+}
+function dienstPruefen(gesamt, nach) {
+  for (const f of STAERKE_FUNKTIONEN) {
+    if ((gesamt[f.key] || 0) < (nach[f.key] || 0)) throw new FachFehler(`Dienst-Besatzung ${f.name} ist bereits 0 – nachalarmierte Kräfte bitte über „Besetzen“ abwählen.`);
   }
 }
-// Kräfte-Bewegungen, die die Ruhezeit betreffen, laufen über diese Stelle
-function kraefteRuhe(einsatz, katKey, status, delta, benutzer) {
-  if (!katKey.startsWith("kraefte_") || status !== "in_ruhe" || !delta) return;
-  ruheAendern(einsatz, katKey.slice(8), delta, benutzer);
+const differenz = (a, b) => Object.fromEntries(STAERKE_FUNKTIONEN.map((f) => [f.key, Math.max(0, (a?.[f.key] || 0) - (b?.[f.key] || 0))]));
+const personKurz = (pr) => `${pr.name} (${funktionName(pr.funktion)})`;
+
+/** Ruhezeit-Gruppen für die Anzeige: Personen, die innerhalb von 2 Minuten abgelöst wurden. */
+function ruheGruppen(einsatz) {
+  const r = [];
+  const liste = personalVon(einsatz).liste.filter((x) => !x.ab && x.ort.art === "ruhe").sort((a, b) => Date.parse(a.ort.seit) - Date.parse(b.ort.seit));
+  for (const pr of liste) {
+    const g = r[r.length - 1];
+    if (g && Date.parse(pr.ort.seit) - Date.parse(g.zeit) < 2 * 60000) g[pr.funktion] += 1;
+    else r.push({ zeit: pr.ort.seit, ...leereStaerke(), [pr.funktion]: 1 });
+  }
+  return r;
 }
 
-// ---- Mengen --------------------------------------------------------------
+/** Abrechnung: Dauer in Minuten (echt) und aufgerundet auf volle 15 Minuten. null, wenn eine Zeit fehlt. */
+export function abrechnungsDauer(an, ab) {
+  if (!an || !ab) return null;
+  const min = Math.max(0, Math.round((Date.parse(ab) - Date.parse(an)) / 60000));
+  return { minuten: min, abgerechnet: Math.ceil(min / ABRECHNUNG_TAKT_MIN) * ABRECHNUNG_TAKT_MIN };
+}
+
+function personalAnsicht(einsatz) {
+  return personalVon(einsatz).liste.map((x) => ({ ...structuredClone(x), dauer: abrechnungsDauer(x.an, x.ab) }));
+}
+
+// Stärke des Fahrzeugs bzw. der Einsatzzentrale mitführen, wenn eine Person dort ein- oder austritt
+function personZaehlen(stamm, einsatz, pr, delta, benutzer) {
+  const f = pr.funktion;
+  if (pr.ort.art === "ez") {
+    const ez = (einsatz.stand.einsatzzentrale ||= leereStaerke());
+    const alt = { ...leereStaerke(), ...ez };
+    ez[f] = Math.max(0, (ez[f] || 0) + delta);
+    return [eintrag(einsatz, "kraefte", "einsatzzentrale", "staerke:einsatzzentrale", "geaendert", { staerke: alt }, { staerke: { ...leereStaerke(), ...ez } }, benutzer, "personal")];
+  }
+  if (pr.ort.art === "fahrzeug") {
+    const o = stamm.objekte.find((x) => x.id === pr.ort.objekt_id);
+    if (!o) return [];
+    const kat = kategorie(o.kategorie_key);
+    const alt = wirksam(o, einsatz).staerke;
+    const neu = { ...alt, [f]: Math.max(0, (alt[f] || 0) + delta) };
+    einsatzwertSetzen(einsatz, o, { staerke: neu });
+    return [katEintrag(einsatz, kat, `objekt:${o.bezeichnung}`, "geaendert", { staerke: alt }, { staerke: neu }, benutzer, "personal")];
+  }
+  return [];
+}
+
+function personDaten(d, teilweise = false) {
+  if (!d || typeof d !== "object") throw new FachFehler("Ungültige Angaben.");
+  const r = {};
+  if (!teilweise || d.name !== undefined) r.name = text(d.name, "name", true);
+  if (!teilweise || d.pnr !== undefined) r.pnr = text(d.pnr ?? "", "pnr");
+  if (!teilweise || d.funktion !== undefined) {
+    if (!STAERKE_FUNKTIONEN.some((f) => f.key === d.funktion)) throw new FachFehler("Bitte die Funktion wählen (B IV, B III, B I oder NotSan).");
+    r.funktion = d.funktion;
+  }
+  return r;
+}
+
+/** „+ Kraft eingetroffen“: Person mit Name, Funktion und Uhrzeit in die Reserve auf Wache. */
+export function personAnlegen(einsatz, d, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const x = personDaten(d);
+  const pl = personalVon(einsatz);
+  if (pl.liste.some((p) => !p.ab && p.name.toLocaleLowerCase("de") === x.name.toLocaleLowerCase("de"))) {
+    throw new FachFehler(`${x.name} ist bereits als anwesend erfasst.`);
+  }
+  const zeit = jetzt();
+  const pr = { id: pl.naechste_id++, name: x.name, pnr: x.pnr, funktion: x.funktion, an: zeit, ab: null,
+    ort: { art: "reserve", objekt_id: null, seit: zeit }, zeit_unbekannt: false };
+  pl.liste.push(pr);
+  const p = [eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, "eingetroffen", null, { funktion: funktionName(pr.funktion), an: zeit, pnr: pr.pnr || null }, benutzer)];
+  // Eine Kraft gleicher Funktion kommt aus „Auf Anmarsch“ (falls dort gezählt)
+  const katKey = `kraefte_${pr.funktion}`;
+  const m = mengen(einsatz, katKey);
+  if (m.auf_anmarsch > 0) {
+    einsatz.stand.bestand[katKey] ||= {};
+    einsatz.stand.bestand[katKey].auf_anmarsch = { menge: m.auf_anmarsch - 1, am: zeit, von: benutzer };
+    p.push(katEintrag(einsatz, kategorie(katKey), "menge:auf_anmarsch", "umgebucht", m.auf_anmarsch, m.auf_anmarsch - 1, benutzer, "personal"));
+  }
+  return abschluss(einsatz, p);
+}
+
+/**
+ * Person bewegen: ziel = { art: "fahrzeug", objekt_id } | { art: "ez" } | { art: "ohne" } | { art: "reserve" } | { art: "ruhe" }.
+ * Fahrzeug- bzw. EZ-Stärke wird mitgeführt. Ruhezeit-Wechsel stehen (ohne Namen) im ETB.
+ */
+function personBewegen(stamm, einsatz, pr, ziel, benutzer, zeit) {
+  if (pr.ab) throw new FachFehler(`${pr.name} ist bereits ausgetragen.`);
+  const art = ziel?.art;
+  if (!["fahrzeug", "ez", "ohne", "reserve", "ruhe"].includes(art)) throw new FachFehler("Ungültiges Ziel.");
+  let objekt_id = null;
+  if (art === "fahrzeug") {
+    const o = stamm.objekte.find((x) => x.id === ziel.objekt_id);
+    if (!o || o.kategorie_key !== "fahrzeuge") throw new NichtGefunden("Fahrzeug existiert nicht (mehr).");
+    objekt_id = o.id;
+  }
+  if (pr.ort.art === art && pr.ort.objekt_id === objekt_id) return [];
+  const vorher = { ...pr.ort };
+  const p = personZaehlen(stamm, einsatz, pr, -1, benutzer);
+  pr.ort = { art, objekt_id, seit: zeit };
+  p.push(...personZaehlen(stamm, einsatz, pr, 1, benutzer));
+  p.unshift(eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, art === "ruhe" ? "abgeloest" : "verlegt", ortText(stamm, vorher), ortText(stamm, pr.ort), benutzer));
+  if (art === "ruhe") etbAnhaengen(einsatz, { art: "information", text: `1 ${funktionName(pr.funktion)} abgelöst – in Ruhezeit.`, zeit }, benutzer, true);
+  else if (vorher.art === "ruhe") etbAnhaengen(einsatz, { art: "information", text: `1 ${funktionName(pr.funktion)} aus der Ruhezeit wieder einsatzbereit.`, zeit }, benutzer, true);
+  return p;
+}
+
+export function personVerlegen(stamm, einsatz, id, ziel, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  return abschluss(einsatz, personBewegen(stamm, einsatz, personFinden(einsatz, id), ziel, benutzer, jetzt()));
+}
+
+/** „Fahrzeug besetzen“ / „Einsetzen“: mehrere Personen in einem Schritt. */
+export function personenEinsetzen(stamm, einsatz, ids, ziel, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  if (!Array.isArray(ids) || !ids.length) throw new FachFehler("Bitte mindestens eine Person auswählen.");
+  const personen = ids.map((id) => personFinden(einsatz, id));
+  const kopie = structuredClone(einsatz);
+  const zeit = jetzt();
+  const p = [];
+  for (const pr of personen) p.push(...personBewegen(stamm, kopie, personFinden(kopie, pr.id), ziel, benutzer, zeit));
+  Object.assign(einsatz, kopie);
+  return abschluss(einsatz, p);
+}
+
+/**
+ * „Besetzen“: legt fest, welche nachalarmierten Kräfte auf einem Fahrzeug (objektId) bzw. in der Einsatzzentrale (null) sind.
+ * Angehakt = drauf (kommt aus der Reserve), abgewählt = zurück in die Reserve. Ein Schritt, alles oder nichts.
+ */
+export function besatzungSetzen(stamm, einsatz, objektId, ids, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  if (!Array.isArray(ids)) throw new FachFehler("Ungültige Auswahl.");
+  const ziel = objektId === null ? { art: "ez" } : { art: "fahrzeug", objekt_id: objektId };
+  const auf = (p) => !p.ab && (objektId === null ? p.ort.art === "ez" : p.ort.art === "fahrzeug" && p.ort.objekt_id === objektId);
+  const kopie = structuredClone(einsatz);
+  const zeit = jetzt();
+  const p = [];
+  const liste = personalVon(kopie).liste;
+  for (const pr of liste.filter((x) => auf(x) && !ids.includes(x.id))) p.push(...personBewegen(stamm, kopie, pr, { art: "reserve" }, benutzer, zeit));
+  for (const id of ids) {
+    const pr = personFinden(kopie, id);
+    if (auf(pr)) continue;
+    if (pr.ab || pr.ort.art !== "reserve") throw new FachFehler(`${pr.name} ist nicht in der Reserve auf Wache.`);
+    p.push(...personBewegen(stamm, kopie, pr, ziel, benutzer, zeit));
+  }
+  Object.assign(einsatz, kopie);
+  return abschluss(einsatz, p);
+}
+
+/** „Geht“: Person mit Uhrzeit austragen (für die Abrechnung). */
+export function personGeht(stamm, einsatz, id, benutzer) {
+  benutzer = benutzerName(benutzer);
+  offen(einsatz);
+  const pr = personFinden(einsatz, id);
+  if (pr.ab) throw new FachFehler(`${pr.name} ist bereits ausgetragen.`);
+  const zeit = jetzt();
+  const p = personZaehlen(stamm, einsatz, pr, -1, benutzer);
+  const vorher = ortText(stamm, pr.ort);
+  pr.ab = zeit;
+  pr.ort = { art: "weg", objekt_id: null, seit: zeit };
+  p.unshift(eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, "ausgetragen", vorher, zeit, benutzer));
+  return abschluss(einsatz, p);
+}
+
+/**
+ * Korrektur: Name, Personalnummer, Funktion (nicht während die Person eingesetzt ist), Ankunft und Ende.
+ * Auch nach Einsatzende möglich (Abrechnung) – jede Änderung steht im Änderungsprotokoll.
+ */
+export function personAendern(einsatz, id, d, benutzer) {
+  benutzer = benutzerName(benutzer);
+  if (!einsatz) throw new NichtGefunden("Einsatz existiert nicht.");
+  const pr = personFinden(einsatz, id);
+  const x = personDaten(d, true);
+  const neu = { ...pr };
+  if (x.name !== undefined) {
+    if (!pr.ab && x.name.toLocaleLowerCase("de") !== pr.name.toLocaleLowerCase("de")
+        && personalVon(einsatz).liste.some((p) => p.id !== pr.id && !p.ab && p.name.toLocaleLowerCase("de") === x.name.toLocaleLowerCase("de"))) {
+      throw new FachFehler(`${x.name} ist bereits als anwesend erfasst.`);
+    }
+    neu.name = x.name;
+  }
+  if (x.pnr !== undefined) neu.pnr = x.pnr;
+  if (x.funktion !== undefined && x.funktion !== pr.funktion) {
+    if (["fahrzeug", "ez"].includes(pr.ort.art)) throw new FachFehler("Funktion bitte erst ändern, wenn die Person wieder in der Reserve ist.");
+    neu.funktion = x.funktion;
+  }
+  if (d.an !== undefined) { neu.an = zeitpunktPruefen(einsatz, d.an) ?? pr.an; if (d.an) neu.zeit_unbekannt = false; }
+  if (d.ab !== undefined && pr.ab) neu.ab = zeitpunktPruefen(einsatz, d.ab) ?? pr.ab;
+  if (neu.an && neu.ab && Date.parse(neu.ab) < Date.parse(neu.an)) throw new FachFehler("Das Ende liegt vor der Ankunft.");
+  const p = [];
+  for (const k of ["name", "pnr", "funktion", "an", "ab"]) {
+    if (neu[k] === pr[k]) continue;
+    p.push(eintrag(einsatz, "kraefte", "personal", `person:${pr.name}`, `korrigiert:${k}`,
+      k === "funktion" ? funktionName(pr[k]) : pr[k], k === "funktion" ? funktionName(neu[k]) : neu[k], benutzer, "korrektur"));
+  }
+  if (neu.ab && neu.ort.art === "weg") neu.ort = { ...neu.ort, seit: neu.ab };
+  Object.assign(pr, neu);
+  return abschluss(einsatz, p);
+}
+
+/** Einsatznummer aus dem Einsatzleitsystem (für die Kräfteliste) – auch nach Einsatzende. */
+export function elsNummerSetzen(einsatz, nr, benutzer) {
+  benutzer = benutzerName(benutzer);
+  if (!einsatz) throw new NichtGefunden("Einsatz existiert nicht.");
+  const neu = String(nr ?? "").trim().slice(0, 40);
+  if (!neu) throw new FachFehler("Bitte die Einsatznummer aus dem Einsatzleitsystem eintragen.");
+  const alt = einsatz.els_nummer || null;
+  if (alt === neu) return [];
+  einsatz.els_nummer = neu;
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "els_nummer", alt ? "geaendert" : "erfasst", alt, neu, benutzer)]);
+}
+
 function vorratPruefen(kat, m) {
   if (kat.typ !== "vorrat") return;
   if (m.abkommandiert !== undefined && m.abkommandiert !== null && (m.gesamt === undefined || m.gesamt === null)) {
@@ -581,6 +816,7 @@ export function bestandSetzen(einsatz, katKey, aenderungen, benutzer, quelle = "
   const geprueft = {};
   for (const [s, a] of Object.entries(aenderungen)) {
     if (!gueltig.includes(s)) throw new FachFehler(`Unbekannter Wert: ${s}`);
+    personenStatusSperre(katKey, s);
     if (!a || typeof a !== "object" || !("neu" in a) || !("erwartet" in a)) throw new FachFehler("Jede Änderung braucht 'neu' und 'erwartet'.");
     if (a.neu === null) throw new FachFehler("Ein erfasster Wert kann nicht geleert werden. Bitte eine Zahl eintragen.");
     geprueft[s] = [a.erwartet === null ? null : ganzzahl(a.erwartet, "Erwarteter Wert"), ganzzahl(a.neu)];
@@ -608,6 +844,7 @@ export function mengeAendern(einsatz, katKey, feldKey, delta, benutzer) {
   if (kat.typ === "einzeln") throw new FachFehler(`${kat.name} wird über die Fahrzeugliste erfasst.`);
   if (!feldKeys(kat).includes(feldKey)) throw new FachFehler(`Unbekannter Wert: ${feldKey}`);
   if (delta !== 1 && delta !== -1) throw new FachFehler("Ungültige Änderung.");
+  personenStatusSperre(katKey, feldKey);
   const m = mengen(einsatz, katKey);
   const alt = m[feldKey] ?? null;
   if (alt === null && delta < 0) throw new FachFehler("Noch nicht erfasst – zuerst + tippen oder einen Wert eintragen.");
@@ -617,7 +854,6 @@ export function mengeAendern(einsatz, katKey, feldKey, delta, benutzer) {
   vorratPruefen(kat, { ...m, [feldKey]: neu });
   einsatz.stand.bestand[katKey] ||= {};
   einsatz.stand.bestand[katKey][feldKey] = { menge: neu, am: jetzt(), von: benutzer };
-  kraefteRuhe(einsatz, katKey, feldKey, delta, benutzer);
   return abschluss(einsatz, [katEintrag(einsatz, kat, `menge:${feldKey}`, alt === null ? "erfasst" : "geaendert", alt, neu, benutzer)]);
 }
 
@@ -681,6 +917,7 @@ export function umbuchen(einsatz, katKey, von, nach, anzahl, benutzer) {
   if (kat.typ !== "status") throw new FachFehler(`${kat.name} kann nicht umgebucht werden.`);
   const gueltig = feldKeys(kat);
   if (!gueltig.includes(von) || !gueltig.includes(nach)) throw new FachFehler("Unbekannter Status.");
+  personenStatusSperre(katKey, von, nach);
   const m = mengen(einsatz, katKey);
   if (m[von] === undefined || m[nach] === undefined) throw new FachFehler("Umbuchen ist erst möglich, wenn beide Status erfasst sind.");
   if (m[von] < anzahl) throw new FachFehler(`Im Quellstatus sind nur ${m[von]} vorhanden.`);
@@ -690,8 +927,6 @@ export function umbuchen(einsatz, katKey, von, nach, anzahl, benutzer) {
     einsatz.stand.bestand[katKey][s] = { menge: neu, am: jetzt(), von: benutzer };
     eintraege.push(katEintrag(einsatz, kat, `menge:${s}`, "umgebucht", m[s], neu, benutzer));
   }
-  kraefteRuhe(einsatz, katKey, nach, anzahl, benutzer);
-  kraefteRuhe(einsatz, katKey, von, -anzahl, benutzer);
   return abschluss(einsatz, eintraege);
 }
 
@@ -730,8 +965,9 @@ function objektAnsicht(o, einsatz) {
   const abschnittId = brd.zuordnung[o.id] ?? null;
   return {
     id: o.id, kategorie_key: o.kategorie_key, bezeichnung: o.bezeichnung, funkrufname: o.funkrufname || "",
-    aktiv: o.aktiv, herkunft: o.herkunft || null, sollstaerke: o.sollstaerke ?? null,
-    status: w.status, staerke: w.staerke, standort: w.standort, bemerkungen: w.bemerkungen,
+    aktiv: o.aktiv, herkunft: o.herkunft || null, sollstaerke: o.sollstaerke ?? null, erstausruecker: !!o.erstausruecker,
+    status: w.status, staerke: w.staerke,
+    ...(w.staerke ? { nachalarmiert: nachalarmiertAuf(einsatz, o.id), dienst: differenz(w.staerke, nachalarmiertAuf(einsatz, o.id)) } : {}), standort: w.standort, bemerkungen: w.bemerkungen,
     abschnitt_id: abschnittId,
     abschnitt_name: abschnittId !== null ? brd.abschnitte.find((a) => a.id === abschnittId)?.name ?? null : null,
     version: versionVon(o, w.st),
@@ -775,8 +1011,8 @@ function sollWert(kat, v) {
   if (!kat.staerke || v === null || v === undefined || v === "") return null;
   if (typeof v === "string") {
     const t = v.trim().split("/").map((x) => x.trim());
-    if (t.length < 3 || t.slice(0, 3).some((x) => !/^\d{1,3}$/.test(x))) throw new FachFehler("Sollstärke bitte als B IV / B III / B I angeben, z. B. 1/1/7.");
-    v = { b4: Number(t[0]), b3: Number(t[1]), b1: Number(t[2]) };
+    if (t.length < 3 || t.length > 4 || t.some((x) => !/^\d{1,3}$/.test(x))) throw new FachFehler("Sollstärke bitte als B IV / B III / B I (/ NotSan) angeben, z. B. 1/1/7 oder 1/1/6/1.");
+    v = { b4: Number(t[0]), b3: Number(t[1]), b1: Number(t[2]), ns: t.length === 4 ? Number(t[3]) : 0 };
   }
   if (typeof v !== "object") throw new FachFehler("Sollstärke: Ungültige Angabe.");
   return staerkeWert(kat, v);
@@ -788,6 +1024,7 @@ function objektFelder(daten, kat) {
     bezeichnung: text(daten.bezeichnung, "bezeichnung", true),
     funkrufname: kat.funkrufname ? text(daten.funkrufname, "funkrufname") : "",
     sollstaerke: sollWert(kat, daten.sollstaerke),
+    erstausruecker: kat.staerke ? !!daten.erstausruecker : false,
     status: daten.status === undefined ? START_STATUS : statusWert(kat, daten.status),
     staerke: staerkeWert(kat, daten.staerke),
     standort: text(daten.standort, "standort"),
@@ -827,7 +1064,7 @@ export function objektAnlegen(stamm, einsatz, daten, benutzer) {
   const f = objektFelder(daten, kat);
   bezeichnungFrei(stamm, kat.key, f.bezeichnung);
   const o = { id: stamm.naechste_objekt_id, kategorie_key: kat.key, bezeichnung: f.bezeichnung, funkrufname: f.funkrufname,
-    sollstaerke: f.sollstaerke, aktiv: true, version: 1, herkunft: "manuell" };
+    sollstaerke: f.sollstaerke, erstausruecker: f.erstausruecker, aktiv: true, version: 1, herkunft: "manuell" };
   stamm.naechste_objekt_id += 1;
   stamm.objekte.push(o);
   einsatzwertSetzen(einsatz, o, { status: f.status, staerke: f.staerke, standort: f.standort, bemerkungen: f.bemerkungen });
@@ -848,6 +1085,7 @@ export function objektAendern(stamm, einsatz, id, daten, benutzer) {
   }
   const f = objektFelder(daten, kat);
   if (daten.sollstaerke === undefined) f.sollstaerke = o.sollstaerke ?? null;   // nicht übergeben = unverändert
+  if (daten.erstausruecker === undefined) f.erstausruecker = !!o.erstausruecker;
   bezeichnungFrei(stamm, kat.key, f.bezeichnung, id);
   const vorher = objektAnsicht(o, einsatz);
   const diffAlt = {};
@@ -856,8 +1094,8 @@ export function objektAendern(stamm, einsatz, id, daten, benutzer) {
   for (const k of Object.keys(f)) if (!gleich(vorher[k], f[k])) { diffAlt[k] = vorher[k]; diffNeu[k] = f[k]; }
   if (!Object.keys(diffAlt).length) return { objekt: vorher, eintraege: [] };
   // Stammdaten
-  if (f.bezeichnung !== o.bezeichnung || f.funkrufname !== (o.funkrufname || "") || !gleich(f.sollstaerke, o.sollstaerke ?? null)) {
-    o.bezeichnung = f.bezeichnung; o.funkrufname = f.funkrufname; o.sollstaerke = f.sollstaerke; o.version += 1;
+  if (f.bezeichnung !== o.bezeichnung || f.funkrufname !== (o.funkrufname || "") || !gleich(f.sollstaerke, o.sollstaerke ?? null) || f.erstausruecker !== !!o.erstausruecker) {
+    o.bezeichnung = f.bezeichnung; o.funkrufname = f.funkrufname; o.sollstaerke = f.sollstaerke; o.erstausruecker = f.erstausruecker; o.version += 1;
   }
   // Einsatzwerte
   if (["status", "staerke", "standort", "bemerkungen"].some((k) => k in diffAlt)) {
@@ -904,6 +1142,7 @@ export function objektStaerkeSetzen(stamm, einsatz, id, aenderung, benutzer) {
     if (neu[f.key] > 999) throw new FachFehler("Wert ist unplausibel hoch.");
   }
   if (JSON.stringify(alt) === JSON.stringify(neu)) return [];
+  dienstPruefen(neu, nachalarmiertAuf(einsatz, o.id));
   einsatzwertSetzen(einsatz, o, { staerke: neu });
   return abschluss(einsatz, [katEintrag(einsatz, kat, `objekt:${o.bezeichnung}`, "geaendert", { staerke: alt }, { staerke: neu }, benutzer)]);
 }

@@ -2,7 +2,7 @@
 // FIRECOMMAND nach dem ersten Laden ohne Netz startet.
 // Bei einer neuen Version VERSION erhöhen.
 
-const VERSION = "firecommand-ipad-25";
+const VERSION = "firecommand-ipad-27";
 const DATEIEN = [
   "./",
   "./index.html",
@@ -32,6 +32,7 @@ const DATEIEN = [
   "./js/cockpit.js",
   "./js/fuehrung.js",
   "./js/nachalarmierung.js",
+  "./js/kraefteliste.js",
   "./js/lagemeldung.js",
   "./js/daten/migration.js",
   "./js/daten/struktur.js",

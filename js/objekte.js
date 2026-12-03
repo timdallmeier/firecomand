@@ -4,7 +4,7 @@
 // Startwerte in jedem Einsatz: Status 2, Stärke 0/0/0/0.
 
 import { api } from "./api.js";
-import { STAERKE_FUNKTIONEN, STATUS_ERLAUBT, STATUS_WHITEBOARD, fahrzeugstatusText, staerkeGesamt, staerkeText } from "./daten/struktur.js";
+import { STAERKE_FUNKTIONEN, STATUS_ERLAUBT, STATUS_WHITEBOARD, fahrzeugstatusText, sollText, staerkeGesamt, staerkeText } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast, zahl } from "./ui.js";
 
@@ -22,10 +22,10 @@ const staerkeKnopf = (o, gesperrt) => `
     <span class="sk-legende">B IV / B III / B I / Ges.</span>
   </button>`;
 
-const sollAbweichung = (o) => [3, 4].includes(o.status) && o.sollstaerke && STAERKE_FUNKTIONEN.some((f) => (o.staerke?.[f.key] || 0) !== o.sollstaerke[f.key]);
+const sollAbweichung = (o) => [3, 4].includes(o.status) && o.sollstaerke && STAERKE_FUNKTIONEN.some((f) => (o.staerke?.[f.key] || 0) !== (o.sollstaerke[f.key] || 0));
 
 const summe = (liste) => {
-  const s = { b4: 0, b3: 0, b1: 0 };
+  const s = { b4: 0, b3: 0, b1: 0, ns: 0 };
   for (const o of liste) for (const f of STAERKE_FUNKTIONEN) s[f.key] += o.staerke?.[f.key] || 0;
   return s;
 };
@@ -43,7 +43,7 @@ async function staerkeDialog(ctx, o) {
           <button type="button" data-f="${f.key}" data-d="1" aria-label="${f.name} erhöhen">+</button>
         </div>
       </div>`).join("")}
-    <div class="zeile staerke-summe"><div class="label">Stärke (B IV / B III / B I / Gesamt)</div><b class="zahl">${staerkeText(st)}</b></div>`;
+    <div class="zeile staerke-summe"><div class="label">Stärke (B IV / B III / B I / Gesamt · NotSan)</div><b class="zahl">${staerkeText(st)}</b></div>`;
   const sheet = dialog({
     titel: `Stärke ${o.bezeichnung}`,
     sub: o.funkrufname || "Anzahl Kräfte je Funktion",
@@ -100,7 +100,7 @@ export async function zeigeObjektSeite(main, ctx, katKey) {
         <button class="lt-name" type="button" data-bearbeiten="${o.id}" ${nurLesen ? "disabled" : ""}>
           <b>${esc(o.bezeichnung)}</b>
           ${o.abschnitt_name ? `<span class="lt-zusatz">Abschnitt: ${esc(o.abschnitt_name)}</span>` : o.herkunft === "initial" ? `<span class="lt-zusatz">Stammdatensatz</span>` : ""}
-          ${o.sollstaerke ? `<span class="lt-zusatz ${sollAbweichung(o) ? "warn-text" : ""}">Soll ${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}</span>` : ""}
+          ${o.sollstaerke ? `<span class="lt-zusatz ${sollAbweichung(o) ? "warn-text" : ""}">Soll ${esc(sollText(o.sollstaerke))}</span>` : ""}
         </button>
         ${istFz ? `<span class="lt-funk">${esc(o.funkrufname) || '<span class="text-3">—</span>'}</span>
           ${staerkeKnopf(o, nurLesen)}` : ""}
@@ -146,10 +146,12 @@ function formular(ctx, katKey, objekt) {
         ${istFz ? `<div class="feldgruppe"><label for="f-funk">Funkrufname</label>
           <input id="f-funk" maxlength="40" value="${esc(o.funkrufname)}" autocomplete="off" placeholder="z. B. 1-HLF 20-1"></div>` : ""}
       </div>
-      ${istFz ? `<div class="feldgruppe"><label for="f-soll">Sollstärke (optional, B IV / B III / B I)</label>
-        <input id="f-soll" maxlength="11" inputmode="numeric" autocomplete="off" placeholder="z. B. 1/1/7 – leer lassen, wenn es keine gibt"
-          value="${o.sollstaerke ? `${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}` : ""}"></div>` : ""}
-      ${neu ? `<p class="text-3" style="margin:0">Startwerte im Einsatz: Status 2${istFz ? ", Stärke 0/0/0/0" : ""}. Anpassen direkt in der Liste.</p>` : `
+      ${istFz ? `<div class="feldgruppe"><label for="f-soll">Sollstärke (optional, B IV / B III / B I / NotSan)</label>
+        <input id="f-soll" maxlength="15" inputmode="numeric" autocomplete="off" placeholder="z. B. 1/1/7 oder mit NotSan 1/1/6/1 – leer, wenn es keine gibt"
+          value="${o.sollstaerke ? `${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}${o.sollstaerke.ns ? `/${o.sollstaerke.ns}` : ""}` : ""}"></div>
+        <label class="option"><input type="checkbox" id="f-erst" ${o.erstausruecker ? "checked" : ""}> <span><b>Erstausrücker</b><br>
+          <span class="text-2">Startet in jedem neuen Einsatz mit Dienst-Besatzung = Sollstärke.</span></span></label>` : ""}
+      ${neu ? `<p class="text-3" style="margin:0">Startwerte im Einsatz: Status 2${istFz ? ", Stärke 0/0/0/0 (Erstausrücker ab dem nächsten Einsatz mit Sollstärke)" : ""}. Anpassen direkt in der Liste.</p>` : `
       <div class="feldgruppe"><label for="f-ort">Standort in diesem Einsatz</label>
         <input id="f-ort" maxlength="120" value="${esc(o.standort)}" autocomplete="off"></div>
       <div class="feldgruppe"><label for="f-bem">Bemerkungen in diesem Einsatz</label>
@@ -168,7 +170,7 @@ function formular(ctx, katKey, objekt) {
       kategorie_key: katKey,
       bezeichnung: sheet.querySelector("#f-bez").value,
       funkrufname: sheet.querySelector("#f-funk")?.value ?? "",
-      ...(istFz ? { sollstaerke: sheet.querySelector("#f-soll").value.trim() || null } : {}),
+      ...(istFz ? { sollstaerke: sheet.querySelector("#f-soll").value.trim() || null, erstausruecker: sheet.querySelector("#f-erst").checked } : {}),
       standort: sheet.querySelector("#f-ort")?.value ?? o.standort ?? "",
       bemerkungen: sheet.querySelector("#f-bem")?.value ?? o.bemerkungen ?? "",
     };

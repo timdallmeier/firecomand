@@ -10,17 +10,21 @@ const AKTION = {
   abkommandiert: "abkommandiert", freigegeben: "freigegeben", zugeordnet: "zugeordnet",
   zuordnung_aufgehoben: "Zuordnung aufgehoben", einsatz_geloescht: "Einsatz endgültig gelöscht", ausgeloest: "ausgelöst",
   etb_eintrag: "ETB-Eintrag", etb_berichtigt: "ETB-Berichtigung", informiert: "informiert", uebergeben: "übergeben", verworfen: "bei Umstellung entfernt (nicht übertragbar)",
+  eingetroffen: "eingetroffen", verlegt: "eingesetzt / verlegt", abgeloest: "abgelöst – Ruhezeit", ausgetragen: "ausgetragen (geht)",
+  umgewandelt: "bei Umstellung in Einträge „ohne Namen“ umgewandelt",
+  "korrigiert:name": "Name korrigiert", "korrigiert:pnr": "Personalnummer korrigiert", "korrigiert:funktion": "Funktion korrigiert",
+  "korrigiert:an": "Ankunft korrigiert", "korrigiert:ab": "Ende korrigiert",
 };
 const FELD = {
   status: "Status", besatzung: "Besatzung", staerke: "Stärke", funkrufname: "Funkrufname",
   kennung: "Kennung", bezeichnung: "Bezeichnung", status_key: "Status", standort: "Standort", bemerkungen: "Bemerkungen",
   nummer: "Nr.", art: "Art", stichwort: "Stichwort", ort: "Ort", bemerkung: "Bemerkung",
-  name: "Bezeichnung", fuehrungskraft: "Führungskraft", sollstaerke: "Sollstärke", zeichen: "Zeichen", beschriftung: "Beschriftung", verbindungen: "Verbindungen",
+  name: "Bezeichnung", fuehrungskraft: "Führungskraft", sollstaerke: "Sollstärke", funktion: "Funktion", an: "Ankunft", pnr: "Personal-Nr.", zeichen: "Zeichen", beschriftung: "Beschriftung", verbindungen: "Verbindungen",
 };
 const SONDER = { system: "System", einsatz: "Einsatz", einsatzabschnitte: "Einsatzabschnitte",
-  einsatzzentrale: "Einsatzzentrale", fact24: "FACT24", etb: "Einsatztagebuch", meldeliste: "Meldeliste",
+  einsatzzentrale: "Einsatzzentrale", fact24: "FACT24", personal: "Anwesende Kräfte", etb: "Einsatztagebuch", meldeliste: "Meldeliste",
   kraefte: "Kräfte (alt)", kraftstoff: "Kraftstoff (alt)", schlaeuche: "Schläuche und Armaturen (alt)", verpflegung: "Verpflegung (alt)" };
-const QUELLE = { bearbeiter: "automatisch (Bearbeiter gezählt)", uebernahme: "automatisch (Übernahme)", uebergabe: "automatisch (Übergabe)" };
+const QUELLE = { bearbeiter: "automatisch (Bearbeiter gezählt)", uebernahme: "automatisch (Übernahme)", uebergabe: "automatisch (Übergabe)", personal: "automatisch (Personal)", korrektur: "Korrektur" };
 const FELDWERT = { gesamt: "Gesamtbestand", abkommandiert: "Abkommandiert", bestand: "Bestand" };
 
 /** Liefert eine Funktion, die einen Eintrag in { was, aktion, aenderungen[], wer, zeit } übersetzt. */
@@ -49,7 +53,7 @@ export function protokollFormatierer(daten, { absolut = false } = {}) {
   function ziel(e) {
     const [art, key] = (e.ziel || "").split(":");
     if (art === "menge") return FELDWERT[key] || sName(e.bereich, key);
-    if (["objekt", "fahrzeug", "abschnitt", "symbol", "position", "einsatz"].includes(art)) return key;
+    if (["objekt", "fahrzeug", "abschnitt", "symbol", "position", "einsatz", "person"].includes(art)) return key;
     if (art === "aufteilung") return "Aufteilung";
     if (art === "text") return "Textfeld";
     if (art === "linie") return "Linie";
@@ -70,7 +74,7 @@ export function protokollFormatierer(daten, { absolut = false } = {}) {
       aenderungen = [...new Set([...Object.keys(a), ...Object.keys(n)])].filter((f) => a[f] || n[f]).map((f) => {
         const t = (v) => {
           if (v === undefined) return undefined;
-          if (v && typeof v === "object" && "b4" in v) return `${v.b4}/${v.b3}/${v.b1}/${(v.b4 || 0) + (v.b3 || 0) + (v.b1 || 0)}`;
+          if (v && typeof v === "object" && "b4" in v) return `${v.b4}/${v.b3}/${v.b1}/${(v.b4 || 0) + (v.b3 || 0) + (v.b1 || 0)}${v.ns ? ` · NotSan ${v.ns}` : ""}`;
           return (f === "status_key" ? sName(e.bereich, v) : v) ?? "–";
         };
         return { feld: FELD[f] || f, alt: t(a[f]), neu: t(n[f]) };

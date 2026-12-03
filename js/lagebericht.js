@@ -2,7 +2,7 @@
 // Enthält nur erfasste Werte – nichts wird ergänzt oder geschätzt.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, staerkeText } from "./daten/struktur.js";
+import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, sollText, staerkeText } from "./daten/struktur.js";
 import { personText } from "./fuehrung.js";
 import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
@@ -10,6 +10,7 @@ import { datumZeit, dauer, dialog, esc, toast } from "./ui.js";
 
 const RAND = 40;
 const FARBE = { text: "#111111", grau: "#5f6773", hell: "#8a919c", linie: "#c9ced6", band: "#f1f3f6", kopf: "#e4e8ee", rot: "#c0392b", akzent: "#e0553f" };
+const fwText = (s) => `${s.b4 || 0}/${s.b3 || 0}/${s.b1 || 0}/${(s.b4 || 0) + (s.b3 || 0) + (s.b1 || 0)}`;
 const nz = (v) => (v === null || v === undefined ? "—" : new Intl.NumberFormat("de-DE").format(v));
 
 // ---- Layout-Hilfen --------------------------------------------------------
@@ -240,8 +241,8 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   const kopfzeile = `FIRECOMMAND · Lagebericht Einsatz ${e.nummer} · ${e.stichwort}`;
   const abschnittName = (id) => board.board.abschnitte.find((a) => a.id === id)?.name || "";
   const summeStaerke = (liste) => {
-    const sm = { b4: 0, b3: 0, b1: 0 };
-    for (const o of liste) for (const k of ["b4", "b3", "b1"]) sm[k] += o.staerke?.[k] || 0;
+    const sm = { b4: 0, b3: 0, b1: 0, ns: 0 };
+    for (const o of liste) for (const k of ["b4", "b3", "b1", "ns"]) sm[k] += o.staerke?.[k] || 0;
     return sm;
   };
 
@@ -250,14 +251,14 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
 
   const c = d.cockpit;
   r.unterabschnitt("Kräfte");
-  r.absatz(`Ist-Stärke im Einsatz (B IV / B III / B I / Gesamt):  ${staerkeText(c.ist)}`, { groesse: 11, fett: true });
+  r.absatz(`Ist-Stärke im Einsatz (B IV / B III / B I / Gesamt · NotSan getrennt):  ${staerkeText(c.ist)}`, { groesse: 11, fett: true });
   r.absatz(`Summe der Fahrzeuge mit Status 3 und 4 sowie der Einsatzzentrale (${staerkeText(c.einsatzzentrale)}, ohne Fahrzeug).`, { groesse: 8.5, farbe: FARBE.grau });
   r.y += 4;
   r.tabelle(
     [{ titel: "Nachalarmierung (FACT24)", anteil: 1.6 }, ...kr.status.map((s) => ({ titel: s.name, anteil: 1.2, rechts: true }))],
     [
       ...kr.kategorien.map((k) => ({ zellen: [k.name, ...kr.status.map((s) => nz(k.mengen[s.key]))] })),
-      { zellen: ["Gesamt", ...kr.status.map((s) => staerkeText(c[{ nachalarmiert: "nachalarmiert", auf_anmarsch: "auf_anmarsch", auf_wache: "reserve", eingesetzt: "eingesetzt", in_ruhe: "in_ruhe" }[s.key]]))], fett: true },
+      { zellen: ["Gesamt Feuerwehr (B IV / B III / B I / Ges.)", ...kr.status.map((s) => fwText(c[{ nachalarmiert: "nachalarmiert", auf_anmarsch: "auf_anmarsch", auf_wache: "reserve", eingesetzt: "eingesetzt", in_ruhe: "in_ruhe" }[s.key]]))], fett: true },
     ],
   );
   r.absatz(c.fact24.length ? `FACT24 ausgelöst: ${c.fact24.map((x) => `${new Date(x.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr${x.gruppen?.length ? ` (${x.gruppen.join(", ")})` : ""}`).join(", ")}.`
@@ -272,8 +273,8 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
       [{ titel: "Bezeichnung", anteil: 1.4 }, { titel: "Funkrufname", anteil: 1.2 }, { titel: "Stärke", anteil: 0.85 }, { titel: "Soll", anteil: 0.65 },
         { titel: "Status", anteil: 0.55, rechts: true }, { titel: "Einsatzabschnitt", anteil: 1.2 }, { titel: "Standort / Bemerkungen", anteil: 1.6 }],
       fahrzeuge.map((o) => {
-        const soll = o.sollstaerke ? `${o.sollstaerke.b4}/${o.sollstaerke.b3}/${o.sollstaerke.b1}` : "";
-        const abw = [3, 4].includes(o.status) && o.sollstaerke && ["b4", "b3", "b1"].some((k) => (o.staerke?.[k] || 0) !== o.sollstaerke[k]);
+        const soll = sollText(o.sollstaerke);
+        const abw = [3, 4].includes(o.status) && o.sollstaerke && ["b4", "b3", "b1", "ns"].some((k) => (o.staerke?.[k] || 0) !== (o.sollstaerke[k] || 0));
         return {
           zellen: [o.bezeichnung, o.funkrufname || "", staerkeText(o.staerke), soll, o.status === null ? "—" : String(o.status),
             o.abschnitt_id ? abschnittName(o.abschnitt_id) : "", [o.standort, o.bemerkungen].filter(Boolean).join(" · ")],
@@ -281,7 +282,7 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
         };
       }).concat([{ zellen: ["Summe Fahrzeuge", "", staerkeText(summeStaerke(fahrzeuge)), "", "", "", ""], fett: true }]),
     );
-    r.absatz("Stärke (Ist): B IV / B III / B I / Gesamt; rot = Fahrzeug im Einsatz weicht von der Sollstärke ab. Status 1–9 als Ziffer.", { groesse: 8.5, farbe: FARBE.grau });
+    r.absatz("Stärke (Ist): B IV / B III / B I / Gesamt, NotSan getrennt; rot = Fahrzeug im Einsatz weicht von der Sollstärke ab. Status 1–9 als Ziffer.", { groesse: 8.5, farbe: FARBE.grau });
   }
 
   // Abrollbehälter
@@ -418,6 +419,8 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   r.fusszeilen();
   return pdf.erzeugen({ titel: `Lagebericht Einsatz ${e.nummer} – ${e.stichwort}`, autor: bearbeiter || "FIRECOMMAND" });
 }
+
+export { Bericht, FARBE, RAND };
 
 // ---- Bedienung --------------------------------------------------------------
 function dateiname(e) {

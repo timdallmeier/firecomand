@@ -1,4 +1,21 @@
-# FIRECOMMAND auf dem iPad – offline (Version 9.2)
+# FIRECOMMAND auf dem iPad – offline (Version 10)
+
+## Neu in Version 10 – Kräfte mit Namen, Besatzung, Abrechnung
+
+* **NotSan getrennt:** Stärke überall B IV / B III / B I / Gesamt (Feuerwehr) und getrennt NotSan (Rettungsdienst).
+* **Nachalarmierung:** Nachalarmiert und Auf Anmarsch werden gezählt (+ / −). Ab „Reserve auf Wache“ werden Kräfte
+  **namentlich** erfasst: „+ Kraft eingetroffen“ (Name, Funktion, Personalnummer freiwillig) – die Uhrzeit setzt die App.
+  Reserve, Eingesetzt und Ruhezeit zählt die App aus den Namen.
+* **Anwesende Kräfte** (eigene Seite): Einsetzen, Ablösen (Ruhezeit), Einsatzbereit, Geht (mit Uhrzeit).
+  Name antippen = Name, Funktion, Personalnummer und Zeiten korrigieren (steht im Änderungsprotokoll).
+* **Besatzung = Dienst + Nachalarmiert:** Fahrzeugfenster ohne + / −. Nachalarmierte über **„Fahrzeug besetzen“**
+  (Namen an-/abwählen), Dienstkräfte bewusst über **„Dienst-Besatzung anpassen“**. Soll-Hinweis „fehlt / über Soll“.
+* **Erstausrücker** (Haken in der Fahrzeugliste) starten in jedem neuen Einsatz mit Dienst-Besatzung = Sollstärke.
+  Die **Einsatzzentrale** startet mit 0/1/4 (Supervisor inklusive). Der Lagedienstführer zählt über die Nachalarmierung.
+* **Kräfteliste (Abrechnung)** unter „Mehr“: fragt die Einsatznummer aus dem Einsatzleitsystem ab; eigenes PDF
+  (nicht im Lagebericht) mit Ankunft, Ende und Dauer je Person, aufgerundet auf volle 15 Minuten, Summen Feuerwehr / NotSan.
+* **Einsatz beenden** trägt noch Anwesende mit dem Einsatzende aus.
+* Bestehende Einsätze: vorhandene Zahlen in Reserve / Eingesetzt / Ruhezeit werden zu Einträgen „ohne Namen“ (Ankunft unbekannt).
 
 ## Neu in Version 9.2
 

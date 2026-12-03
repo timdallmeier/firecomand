@@ -25,10 +25,11 @@ import { etbDialog, uebergabeDialog, zeigeEtb } from "./etb.js";
 import { oeffneLagemeldung } from "./lagemeldung.js";
 import { zeigeCockpit } from "./cockpit.js";
 import { letzteRolle, merkeRolle, personKurz, rolleBinden, rolleFelder } from "./fuehrung.js";
-import { zeigeNachalarmierung } from "./nachalarmierung.js";
+import { zeigeAnwesende, zeigeNachalarmierung } from "./nachalarmierung.js";
 import { icon } from "./symbole.js";
 import { zeigeFlaechenlage } from "./flaechenlage.js";
 import { oeffneLagebericht } from "./lagebericht.js";
+import { oeffneKraefteliste } from "./kraefteliste.js";
 import { oeffneMengen } from "./mengen.js";
 import { zeigeObjektSeite } from "./objekte.js";
 import { oeffneProtokoll } from "./protokoll.js";
@@ -183,6 +184,7 @@ function oeffneMehr() {
     koerper: `<div class="mehr-liste">
       ${laufend ? `<button class="knopf knopf-gross" type="button" data-m="bearbeiter">Bearbeiter / Übergabe <span>${esc(e.bearbeiter || "–")}</span></button>` : ""}
       <button class="knopf knopf-gross" type="button" data-m="lagebericht">Lagebericht erzeugen</button>
+      <button class="knopf knopf-gross" type="button" data-m="kraefteliste">Kräfteliste (Abrechnung) <span>${zustand.daten.cockpit.personal.length || ""}</span></button>
       <button class="knopf knopf-gross" type="button" data-m="protokoll">Änderungsprotokoll</button>
       <button class="knopf knopf-gross" type="button" data-m="sicherung">Sicherung ${zustand.sicherungFaellig ? `<span class="warn-text">${esc(zustand.sicherungFaellig)}</span>` : ""}</button>
       ${laufend ? `<hr><button class="knopf knopf-gross knopf-gefahr" type="button" data-m="beenden">Einsatz beenden</button>` : ""}
@@ -202,6 +204,7 @@ function leistenAktion(a) {
   if (a === "etb-neu") return etbDialog(ctx);
   if (a === "lagemeldung") return oeffneLagemeldung(ctx);
   if (a === "lagebericht") return oeffneLagebericht(ctx);
+  if (a === "kraefteliste") return oeffneKraefteliste(ctx);
   if (a === "beenden") return oeffneBeenden();
   if (a === "sicherung") return oeffneSicherung({ neuLaden: async () => { await neuLaden(); await zeigeSicherungsHinweis(true); darstellen(); }, nachImport: () => navigieren() });
 }
@@ -209,6 +212,7 @@ function leistenAktion(a) {
 // Zurück: Unterseiten der Ressourcen → Ressourcen → Einsatzübersicht → Start
 function zurueckZiel(e) {
   if (zustand.ansicht === "hub") return "#/";
+  if (zustand.ansicht === "anwesend") return `#/einsatz/${e.id}/nachalarmierung`;
   return `#/einsatz/${e.id}`;
 }
 
@@ -234,6 +238,8 @@ async function darstellen() {
     zeigeEtb(m, ctx);
   } else if (zustand.ansicht === "nachalarmierung") {
     zeigeNachalarmierung(m, ctx);
+  } else if (zustand.ansicht === "anwesend") {
+    zeigeAnwesende(m, ctx);
   } else if (d.einsatz.art === "flaeche") {
     m.innerHTML = einsatzLeiste(d);
     const platz = document.createElement("div");
@@ -328,7 +334,10 @@ function oeffneBeenden() {
     koerper: `
       <p class="meldung info" style="margin:0">Nach dem Beenden können die Daten dieses Einsatzes nicht mehr geändert werden.
         Lagebericht und Protokoll bleiben abrufbar. Ein beendeter Einsatz lässt sich nicht wieder öffnen.</p>
-      <p class="text-2">Tipp: Erzeuge vorher einen letzten Lagebericht.</p>`,
+      ${(() => { const da = zustand.daten.cockpit.personal.filter((p) => !p.ab).length;
+        return da ? `<p class="meldung warn" style="margin:12px 0 0"><b>${da} ${da === 1 ? "Kraft ist" : "Kräfte sind"} noch als anwesend erfasst.</b>
+          ${da === 1 ? "Sie wird" : "Sie werden"} mit dem Einsatzende (jetzt) ausgetragen. Wer früher gegangen ist, bitte vorher mit „Geht“ austragen – Zeiten lassen sich auch danach noch korrigieren.</p>` : ""; })()}
+      <p class="text-2">Tipp: Erzeuge vorher einen letzten Lagebericht und die Kräfteliste.</p>`,
     fuss: `<span class="summe"></span><button class="knopf" type="button" data-schliessen>Abbrechen</button>
            <button class="knopf knopf-gefahr bestaetigen" type="button" data-ok>Einsatz beenden</button>`,
   });
@@ -361,6 +370,7 @@ const ctx = {
     aktualisiert(daten);
   },
   einsatzLeiste: () => einsatzLeiste(zustand.daten),
+  datenSetzen: (d) => { zustand.daten = d; },
   aktualisiert, neuLaden, weiterGefuehrt, geschwister, oeffneKategorie,
   bindeErfassungsart: () => {},
   kategorie: (key) => finde(key).kat,
@@ -416,7 +426,7 @@ async function navigieren() {
       zustand.einsatzId = Number(teile[1]);
       zustand.ansicht = { ressourcen: "ressourcen", abschnitte: "abschnitte", fahrzeuge: "fahrzeuge",
         abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub", etb: "etb",
-        nachalarmierung: "nachalarmierung" }[teile[2]] || "hub";
+        nachalarmierung: "nachalarmierung", anwesend: "anwesend" }[teile[2]] || "hub";
       if (zustand.ansicht === "ressourcen") { location.replace(`#/einsatz/${zustand.einsatzId}`); return; }
       setzeEinsatz(zustand.einsatzId);
       if (zustand.ansicht === "abschnitte") {
@@ -483,7 +493,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "9.2";
+const APP_VERSION = "10";
 
 // Kein Seiten-Zoom (Safari/iPad): Zwei-Finger-Zoom der Seite sperren. Die Einsatzabschnitte
 // zoomen über eigene Zeigerereignisse und sind davon nicht betroffen.

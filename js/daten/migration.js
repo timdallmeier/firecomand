@@ -232,3 +232,43 @@ export function migriereV8zuV9(stamm, einsaetze) {
   stamm.schema = 9;
   return [];
 }
+
+/**
+ * Schema 9 → 10: Kräfte ab „Reserve auf Wache“ werden namentlich geführt (Abrechnung), NotSan getrennt.
+ * Vorhandene Zahlen in Reserve / Eingesetzt / Ruhezeit werden zu Einträgen „ohne Namen“ mit unbekannter
+ * Ankunftszeit – nichts geht verloren, nichts wird erfunden. Jede Umwandlung steht im Protokoll.
+ */
+export function migriereV9zuV10(stamm, einsaetze) {
+  const eintraege = [];
+  const zeit = jetzt();
+  const ORT = { auf_wache: "reserve", eingesetzt: "ohne", in_ruhe: "ruhe" };
+  for (const e of einsaetze) {
+    e.stand ||= {};
+    const pl = (e.stand.personal ||= { liste: [], naechste_id: 1 });
+    const ruhe = Array.isArray(e.stand.ruhe) ? structuredClone(e.stand.ruhe) : [];
+    for (const f of ["b4", "b3", "b1"]) {
+      const b = e.stand.bestand?.[`kraefte_${f}`];
+      if (!b) continue;
+      for (const [status, art] of Object.entries(ORT)) {
+        const n = b[status]?.menge || 0;
+        if (b[status]) delete b[status];
+        if (!n) continue;
+        for (let i = 0; i < n; i++) {
+          let seit = zeit;
+          if (art === "ruhe") { const g = ruhe.find((x) => (x[f] || 0) > 0); if (g) { g[f] -= 1; seit = g.zeit; } }
+          const beendet = e.status === "beendet";
+          pl.liste.push({ id: pl.naechste_id++, name: "ohne Namen", pnr: "", funktion: f, an: null,
+            ab: beendet ? (e.ende || zeit) : null, ort: beendet ? { art: "weg", objekt_id: null, seit: e.ende || zeit } : { art, objekt_id: null, seit },
+            zeit_unbekannt: true });
+        }
+        eintraege.push({ einsatz_id: e.id, zeitpunkt: zeit, bereich: "kraefte", kategorie_key: `kraefte_${f}`, ziel: `menge:${status}`,
+          aktion: "umgewandelt", alter_wert: JSON.stringify(n), neuer_wert: `${n} × „ohne Namen“ (Ankunft unbekannt)`, benutzer: null, quelle: "migration 10" });
+      }
+    }
+    delete e.stand.ruhe;
+    e.stand.einsatzzentrale = { b4: 0, b3: 0, b1: 0, ns: 0, ...(e.stand.einsatzzentrale || {}) };
+    if (e.els_nummer === undefined) e.els_nummer = null;
+  }
+  stamm.schema = 10;
+  return eintraege;
+}

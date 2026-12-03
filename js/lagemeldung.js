@@ -17,10 +17,10 @@ export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString(
 
   // Ist-Stärke (Fahrzeuge Status 3/4 + Einsatzzentrale) und Nachalarmierung
   const c = d.cockpit;
-  const sum = (x) => x.b4 + x.b3 + x.b1;
-  zeilen.push(`Ist-Stärke im Einsatz (B IV/B III/B I/Gesamt): ${staerkeText(c.ist)}`);
+  const sum = (x) => x.b4 + x.b3 + x.b1 + (x.ns || 0);
+  zeilen.push(`Ist-Stärke im Einsatz (B IV/B III/B I/Gesamt, NotSan getrennt): ${staerkeText(c.ist)}`);
   if (sum(c.reserve) || sum(c.auf_anmarsch) || sum(c.nachalarmiert) || sum(c.eingesetzt)) {
-    zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · auf Anmarsch ${staerkeText(c.auf_anmarsch)} · nachalarmiert ${staerkeText(c.nachalarmiert)} · eingesetzt ${staerkeText(c.eingesetzt)}`);
+    zeilen.push(`Nachalarmierung: Reserve auf Wache ${staerkeText(c.reserve)} · auf Anmarsch ${staerkeText(c.auf_anmarsch)} · nachalarmiert ${staerkeText(c.nachalarmiert)} · eingesetzt ${staerkeText(c.eingesetzt)}${sum(c.in_ruhe) ? ` · in Ruhezeit ${staerkeText(c.in_ruhe)}` : ""}`);
   }
   // Fahrzeuge im Einsatz (Status 3 und 4) mit Abschnitt – wie im Cockpit
   const fz = c.fahrzeuge.filter((f) => f.status === 3 || f.status === 4);

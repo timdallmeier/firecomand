@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -49,12 +49,17 @@ export const STATUS_WHITEBOARD = 4;
 // Zulässige Status je Kategorie (Abrollbehälter ohne 5, 7, 8, 9)
 export const STATUS_ERLAUBT = { fahrzeuge: [1, 2, 3, 4, 5, 6, 7, 8, 9], abrollbehaelter: [1, 2, 3, 4, 6] };
 
-// Stärke eines Fahrzeugs: Anzahl Kräfte je Funktion (B IV / B III / B I), Gesamt wird berechnet.
-export const STAERKE_FUNKTIONEN = [{ key: "b4", name: "B IV" }, { key: "b3", name: "B III" }, { key: "b1", name: "B I" }];
-export const leereStaerke = () => ({ b4: 0, b3: 0, b1: 0 });
+// Stärke: Feuerwehr (B IV / B III / B I, Gesamt wird berechnet) und getrennt Rettungsdienst (NotSan).
+// NotSan zählt NICHT ins Gesamt der Feuerwehr.
+export const STAERKE_FUNKTIONEN = [{ key: "b4", name: "B IV" }, { key: "b3", name: "B III" }, { key: "b1", name: "B I" }, { key: "ns", name: "NotSan", rd: true }];
+export const FW_FUNKTIONEN = STAERKE_FUNKTIONEN.filter((f) => !f.rd);
+export const funktionName = (k) => STAERKE_FUNKTIONEN.find((f) => f.key === k)?.name || k;
+export const leereStaerke = () => ({ b4: 0, b3: 0, b1: 0, ns: 0 });
 export const staerkeGesamt = (s) => (s ? (s.b4 || 0) + (s.b3 || 0) + (s.b1 || 0) : 0);
-/** Stärke in der Schreibweise der Stärkemeldung: B IV / B III / B I / Gesamt, z. B. "1/1/6/8" */
-export const staerkeText = (s) => { const x = s || leereStaerke(); return `${x.b4}/${x.b3}/${x.b1}/${staerkeGesamt(x)}`; };
+/** Stärke in der Schreibweise der Stärkemeldung: B IV / B III / B I / Gesamt, z. B. "1/1/6/8" – NotSan getrennt dahinter. */
+export const staerkeText = (s) => { const x = { ...leereStaerke(), ...(s || {}) }; return `${x.b4}/${x.b3}/${x.b1}/${staerkeGesamt(x)}${x.ns ? ` · NotSan ${x.ns}` : ""}`; };
+/** Sollstärke kurz: "1/1/7" (+ " · NotSan 1") */
+export const sollText = (s) => (s ? `${s.b4 || 0}/${s.b3 || 0}/${s.b1 || 0}${s.ns ? ` · NotSan ${s.ns}` : ""}` : "");
 
 // Startwerte jedes Fahrzeugs bzw. Abrollbehälters in einem neuen Einsatz
 export const START_STATUS = 2;
@@ -91,6 +96,7 @@ export const KATEGORIEN = [
   k("kraefte_b4", "kraefte", "kraefte", "B IV", "Kräfte", "status"),
   k("kraefte_b3", "kraefte", "kraefte", "B III", "Kräfte", "status"),
   k("kraefte_b1", "kraefte", "kraefte", "B I", "Kräfte", "status"),
+  k("kraefte_ns", "kraefte", "kraefte", "NotSan", "Kräfte", "status"),
 
   k("fahrzeuge", "einsatzmittel", "fahrzeuge", "Fahrzeuge", "Fahrzeuge", "einzeln", { staerke: true, funkrufname: true }),
   k("abrollbehaelter", "einsatzmittel", "abrollbehaelter", "Abrollbehälter", "AB", "einzeln", { staerke: false, funkrufname: false }),
@@ -202,8 +208,19 @@ export function leererEinsatzstand() {
     meldestellen: standardMeldestellen(),   // „Wer wurde informiert?“
     einsatzzentrale: leereStaerke(),         // Kräfte der Einsatzzentrale (ohne Fahrzeug)
     fact24: [],                              // Zeitpunkte „FACT24 ausgelöst“
+    personal: leeresPersonal(),              // namentlich erfasste Kräfte ab Eintreffen (für die Abrechnung)
   };
 }
+
+// ---- Personal: nachalarmierte Kräfte ab Eintreffen auf der Wache -------------------
+// Person: { id, name, pnr, funktion (b4|b3|b1|ns), an, ab, ort: { art, objekt_id, seit }, zeit_unbekannt }
+// ort.art: reserve | fahrzeug | ez | ohne | ruhe | weg
+export const PERSONAL_ORTE = ["reserve", "fahrzeug", "ez", "ohne", "ruhe", "weg"];
+export function leeresPersonal() { return { liste: [], naechste_id: 1 }; }
+/** Abrechnung: Dauer in Minuten, aufgerundet auf volle 15 Minuten. */
+export const ABRECHNUNG_TAKT_MIN = 15;
+/** Dienst-Besatzung der Einsatzzentrale beim Eröffnen (Supervisor inklusive): B IV / B III / B I / NotSan */
+export const EZ_DIENST_START = { b4: 0, b3: 1, b1: 4, ns: 0 };
 
 // Führung des Einsatzes: Rolle und Funktion der bearbeitenden Person (eine Ansicht, nur Kennzeichnung)
 /** Auslösegruppen in FACT24. „Gesamt“ schließt alle anderen ein. */
