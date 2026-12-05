@@ -6,6 +6,7 @@
 
 import { api } from "./api.js";
 import { KARTEN, KARTEN_QUELLE, ORTSTEILE, einsatzOrt } from "./daten/struktur.js";
+import { formErkennen } from "./formen.js";
 import { icon } from "./symbole.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
@@ -303,8 +304,8 @@ export async function zeigeLagedarstellung(main, ctx) {
     } catch (err) { geaendert = true; toast(`Lagedarstellung nicht gespeichert: ${err.message}`, "fehler"); }
   };
   const spaeterSpeichern = () => { geaendert = true; clearTimeout(speicherTimer); speicherTimer = setTimeout(speichern, 1200); };
-  const strichFertig = (teile) => {
-    schritte.push({ teile });
+  const strichFertig = (teile, vorher = null) => {
+    schritte.push(vorher ? { teile, vorher } : { teile });
     if (schritte.length > SCHRITTE) {
       const alt = schritte.shift();
       for (const t of alt.teile) flaechen[t.name].einbrennen(t.strich);
@@ -313,9 +314,12 @@ export async function zeigeLagedarstellung(main, ctx) {
     spaeterSpeichern();
   };
   zurueckKnopf?.addEventListener("click", () => {
-    const s = schritte.pop();
+    const s = schritte[schritte.length - 1];
     if (!s) return;
-    neuAufbauen(s.teile.map((t) => t.name));
+    const namen = s.teile.map((t) => t.name);
+    if (s.vorher) { s.teile = s.vorher; delete s.vorher; }   // erkannte Form → zurück zum Freihandstrich
+    else schritte.pop();
+    neuAufbauen(namen);
     knoepfeAktualisieren();
     spaeterSpeichern();
   });
@@ -339,10 +343,37 @@ export async function zeigeLagedarstellung(main, ctx) {
   const zeichnenStart = (name, ev) => {
     const f = flaechen[name];
     const strich = { farbe: werkzeug.farbe, radierer: werkzeug.radierer, punkte: [punkt(f.canvas, ev, strichBreite())] };
-    aktiv = { id: ev.pointerId, teile: [{ name, strich }], offen: { [name]: strich }, letzter: ev };
+    aktiv = { id: ev.pointerId, teile: [{ name, strich }], offen: { [name]: strich }, letzter: ev, halt: null, uhr: 0 };
     strichZeichnen(f.ctx, strich);
+    haltenBeobachten(ev);
+  };
+  // Stift am Strichende kurz still halten → Form erkennen (Linie, Rechteck, Kreis/Ellipse, Dreieck)
+  const HALTEN_MS = 500, HALTEN_PX = 5;
+  const haltenBeobachten = (ev) => {
+    const a = aktiv;
+    if (!a || a.eingerastet) return;
+    if (a.halt && Math.hypot(ev.clientX - a.halt.x, ev.clientY - a.halt.y) < HALTEN_PX) return;
+    a.halt = { x: ev.clientX, y: ev.clientY };
+    clearTimeout(a.uhr);
+    a.uhr = setTimeout(() => { if (aktiv === a) einrasten(a); }, HALTEN_MS);
+  };
+  const einrasten = (a) => {
+    if (a.teile.length !== 1 || a.teile[0].strich.radierer) return;   // nur innerhalb einer Fläche, nicht beim Radieren
+    const { name, strich } = a.teile[0];
+    const erg = formErkennen(strich.punkte);
+    if (!erg) return;
+    const breiten = strich.punkte.map((q) => q[2]).sort((x, y) => x - y);
+    const b = breiten[Math.floor(breiten.length / 2)];
+    const neu = { farbe: strich.farbe, radierer: false, form: erg.art, punkte: erg.punkte.map((q) => [q[0], q[1], b]) };
+    a.vorher = a.teile;
+    a.teile = [{ name, strich: neu }];
+    a.eingerastet = true;
+    flaechen[name].neuZeichnen(striche(name));
+    strichZeichnen(flaechen[name].ctx, neu);
   };
   const zeichnenWeiter = (ev) => {
+    if (aktiv.eingerastet) return;   // Form steht – Stift kann abgehoben werden
+    haltenBeobachten(ev);
     const liste = ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev];
     for (const x of liste) {
       const q = aktiv.letzter;
@@ -366,10 +397,11 @@ export async function zeigeLagedarstellung(main, ctx) {
       aktiv.letzter = { clientX: x.clientX, clientY: x.clientY, pressure: x.pressure, pointerType: x.pointerType };
     }
   };
-  const zeichnenEnde = () => { if (!aktiv) return; const a = aktiv; aktiv = null; strichFertig(a.teile); };
+  const zeichnenEnde = () => { if (!aktiv) return; const a = aktiv; aktiv = null; clearTimeout(a.uhr); strichFertig(a.teile, a.vorher); };
   const zeichnenAbbrechen = () => {
     if (!aktiv) return;
-    const namen = aktiv.teile.map((t) => t.name);
+    clearTimeout(aktiv.uhr);
+    const namen = [...aktiv.teile, ...(aktiv.vorher || [])].map((t) => t.name);
     aktiv = null;
     neuAufbauen(namen);
   };
@@ -475,18 +507,21 @@ export async function zeigeLagedarstellung(main, ctx) {
     });
   });
   main.querySelector("[data-karte]")?.addEventListener("click", () => {
-    const aktuell = ctx.daten().einsatz.ortsteil;
+    const ortsteil = ORTSTEILE.find((o) => o.key === ctx.daten().einsatz.ortsteil);
+    const vorwahl = karte || ortsteil?.karte || null;   // rot umrandet: aktuelle Karte, sonst die des Einsatzorts
     const sheet = dialog({
       titel: "Bilddatei hinzufügen",
       sub: "Karte des Ortsteils statt des karierten Felds. Die Zeichnung bleibt erhalten.",
-      koerper: `<div class="lb-wahl">${ORTSTEILE.map((o) => `<button type="button" class="${o.key === aktuell ? "vorgewaehlt" : ""}" data-ot="${o.key}">
-          <b>${esc(o.name)}</b><span>${esc([KARTEN[o.karte].titel !== o.name ? `Karte ${KARTEN[o.karte].titel}` : "", o.key === aktuell ? "Einsatzort" : ""].filter(Boolean).join(" · ")) || "&nbsp;"}</span></button>`).join("")}
-        <button type="button" class="ohne" data-ot=""><b>Kariertes Feld</b><span>ohne Karte</span></button></div>`,
+      koerper: `<div class="lb-wahl">${Object.entries(KARTEN).map(([key, k]) => `<button type="button" class="${key === vorwahl ? "vorgewaehlt" : ""}" data-kw="${key}">
+          <b>${esc(k.titel)}</b><span>Karte ${esc(k.titel)}</span></button>`).join("")}
+        <button type="button" class="ohne${!vorwahl ? " vorgewaehlt" : ""}" data-kw=""><b>Kariertes Feld</b><span>ohne Karte</span></button></div>`,
       fuss: `<button class="knopf" type="button" data-schliessen>Abbrechen</button>`,
     });
-    sheet.querySelectorAll("[data-ot]").forEach((b) => b.addEventListener("click", async () => {
-      const ot = ORTSTEILE.find((o) => o.key === b.dataset.ot) || null;
-      karte = ot ? ot.karte : null;
+    sheet.querySelectorAll("[data-kw]").forEach((b) => b.addEventListener("click", async () => {
+      karte = KARTEN[b.dataset.kw] ? b.dataset.kw : null;
+      // Ortsteil nur nachtragen, wenn die Karte eindeutig einem Ortsteil gehört (Altfälle ohne Ortsteil)
+      const passend = ORTSTEILE.filter((o) => o.karte === karte);
+      const ot = passend.length === 1 ? passend[0] : null;
       karteAnzeigen();
       zoom.s = 1; zoom.x = 0; zoom.y = 0; zoomSetzen();
       geaendert = true;

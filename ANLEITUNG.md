@@ -6,7 +6,8 @@
 - **Lagedarstellung** = taktisches Arbeitsblatt: oben und unten je 8 Kästchen (Fahrzeug, taktisches Zeichen, Besatzung), in der Mitte das karierte Feld.
   - Pencil zeichnet, Finger verschieben und zoomen (nur im Feld). „Mit Finger zeichnen“ schaltet um.
   - Rot, Blau, Schwarz, Grün · dünn/dick · Radierer · Rückgängig (bis 10 Schritte) · „Alles löschen“ mit Rückfrage.
-  - **Bilddatei hinzufügen:** Ortsteil wählen – die Karte ersetzt das karierte Feld, die Zeichnung bleibt. Hineinzoomen bis 500 %. Kartengrundlage © OpenStreetMap-Mitwirkende.
+  - **Formen:** Stift am Strichende kurz (½ Sekunde) still halten → Linie, Rechteck, Kreis/Ellipse oder Dreieck wird sauber gezogen. Ohne Pause bleibt der Strich freihand. Rückgängig macht aus der Form wieder den Freihandstrich.
+  - **Bilddatei hinzufügen:** Karte wählen (Beeckerwerth, Bruckhausen / Hamborn, Schwelgern, Walsum) – sie ersetzt das karierte Feld, die Zeichnung bleibt. Hineinzoomen bis 500 %. Kartengrundlage © OpenStreetMap-Mitwirkende.
   - Ein Strich darf vom Kästchen bis in die Karte laufen (und umgekehrt). Der Kartenteil zoomt mit und bleibt am Ort; bei 100 % und im Lagebericht ist er durchgehend.
   - Gespeichert wird automatisch, immer nur das aktuelle Bild.
 - **Lagebericht:** eigene Seite „Lagedarstellung“ als DIN A4 quer mit dem Abbild des Arbeitsblatts.
