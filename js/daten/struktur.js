@@ -1,7 +1,7 @@
 // Feste Struktur von FIRECOMMAND. Hier stehen ausschließlich Bereiche, Status,
 // Kategorien und vorbereitete Wertelisten – KEINE Bestände und keine Beispieldaten.
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export const BEREICHE = [
   { key: "kraefte", name: "Kräfte" },
@@ -145,6 +145,25 @@ export const RESSOURCEN_KACHELN = [
 export const NACHSCHUB_GRUPPEN = ["kraftstoff", "psa", "schaummittel", "schlaeuche", "verpflegung", "oelbindemittel"];
 
 // Einsatzarten. "flaeche" ist vorbereitet und wird in einer späteren Version gebaut.
+// Ortsteile (gebundene Einsätze) mit zugehöriger Karte für die Lagedarstellung (offline in assets/karten)
+export const KARTEN = {
+  beeckerwerth: { datei: "assets/karten/beeckerwerth.jpg", titel: "Beeckerwerth" },
+  "bruckhausen-hamborn": { datei: "assets/karten/bruckhausen-hamborn.jpg", titel: "Bruckhausen / Hamborn" },
+  schwelgern: { datei: "assets/karten/schwelgern.jpg", titel: "Schwelgern" },
+  walsum: { datei: "assets/karten/walsum.jpg", titel: "Walsum" },
+};
+export const KARTEN_QUELLE = "© OpenStreetMap-Mitwirkende";
+export const ORTSTEILE = [
+  { key: "bkwert", name: "Beeckerwerth", karte: "beeckerwerth" },
+  { key: "bruckhausen", name: "Bruckhausen", karte: "bruckhausen-hamborn" },
+  { key: "hamborn", name: "Hamborn", karte: "bruckhausen-hamborn" },
+  { key: "schwelgern", name: "Schwelgern", karte: "schwelgern" },
+  { key: "walsum", name: "Walsum", karte: "walsum" },
+];
+export const ortsteilName = (k) => ORTSTEILE.find((o) => o.key === k)?.name || "";
+/** Einsatzort für Anzeigen: „Hamborn · WBW 4“ (ältere Einsätze ohne Ortsteil: nur Objekt) */
+export const einsatzOrt = (e) => [ortsteilName(e?.ortsteil), e?.ort].filter(Boolean).join(" · ");
+
 export const EINSATZARTEN = [
   { key: "gebunden", name: "Gebundene Einsatzstelle", verfuegbar: true },
   { key: "flaeche", name: "Flächenlage", verfuegbar: false },

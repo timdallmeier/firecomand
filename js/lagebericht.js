@@ -2,7 +2,8 @@
 // Enthält nur erfasste Werte – nichts wird ergänzt oder geschätzt.
 
 import { api } from "./api.js";
-import { ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, rdText, sollText, staerkeText } from "./daten/struktur.js";
+import { lagebildAlsJpeg } from "./lagedarstellung.js";
+import { KARTEN_QUELLE, einsatzOrt, ABSCHNITTSARTEN, ETB_ARTEN, ETB_WEGE, LINIENFARBEN, rdText, sollText, staerkeText } from "./daten/struktur.js";
 import { personText } from "./fuehrung.js";
 import { AB_BREITE, AB_KOPF, FZ_HOEHE, TEXT_GROESSE, geometrie, verbindungsWege } from "./organigramm.js";
 import { PdfDokument } from "./pdf.js";
@@ -19,10 +20,10 @@ class Bericht {
     this.pdf = new PdfDokument();
     this.y = RAND;
     this.fussText = fussText;
-    this.innen = this.pdf.b - 2 * RAND;
-    this.unten = this.pdf.h - RAND - 24;
     this.teile = 0;
   }
+  get innen() { return this.pdf.b - 2 * RAND; }
+  get unten() { return this.pdf.h - RAND - 24; }
 
   platz(hoehe) {
     if (this.y + hoehe > this.unten) { this.pdf.neueSeite(); this.y = RAND; return true; }
@@ -39,8 +40,8 @@ class Bericht {
   }
 
   /** Neuer Teil des Berichts – beginnt immer auf einer eigenen DIN-A4-Seite. */
-  teil(nr, titel, kopfzeile) {
-    if (this.teile++) { this.pdf.neueSeite(); this.y = RAND; }
+  teil(nr, titel, kopfzeile, { quer = false } = {}) {
+    if (this.teile++) { this.pdf.neueSeite({ quer }); this.y = RAND; }
     if (kopfzeile) {
       this.pdf.rechteck(RAND, this.y, 6, 6, { fuellung: FARBE.akzent });
       this.pdf.text(RAND + 12, this.y - 1, kopfzeile, { groesse: 8.5, fett: true, farbe: FARBE.grau });
@@ -201,7 +202,7 @@ function organigrammZeichnen(r, bd) {
 }
 
 // ---- Inhalt ----------------------------------------------------------------
-export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbeiter, board }) {
+export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbeiter, board, lagebild = null }) {
   const e = d.einsatz;
   const jetzt = new Date().toISOString();
   const [kr, em, vs] = d.bereiche;
@@ -221,7 +222,7 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
     ["Einsatz-Nr.", e.nummer],
     ["Art", e.art_name],
     ["Einsatzstichwort", e.stichwort],
-    ["Einsatzort / Objekt", e.ort],
+    ["Einsatzort", einsatzOrt(e)],
     ["Beginn", `${datumZeit(e.beginn)} Uhr`],
     ["Status", e.status === "laufend" ? `laufend seit ${dauer(e.beginn)}` : `beendet ${datumZeit(e.ende)} Uhr (Dauer ${dauer(e.beginn, e.ende)})`],
     ["Startbestand", e.startbestand === "standarddaten" ? "Standarddaten übernommen" : "leer, manuell erfasst"],
@@ -377,8 +378,24 @@ export function lageberichtErstellen({ uebersicht: d, objekte, protokoll, bearbe
   const texte = board.board.texte.map((t) => t.text.replace(/\n/g, " · "));
   if (texte.length) { r.unterabschnitt("Notizen"); for (const t of texte) { r.absatz(`•  ${t}`); r.y += 2; } }
 
-  // ===== Teil 3: Einsatztagebuch =============================================
-  r.teil(3, "Einsatztagebuch", kopfzeile);
+  // ===== Teil 3: Lagedarstellung (Abbild des Arbeitsblatts) ==================
+  let teilEtb = 3;
+  if (lagebild) {
+    r.teil(3, "Lagedarstellung", kopfzeile, { quer: true });   // Querformat: Blatt so groß wie möglich
+    teilEtb = 4;
+    const maxH = r.unten - r.y - 4 - 22;
+    let w = r.innen;
+    let h = w * lagebild.hoehe / lagebild.breite;
+    if (h > maxH) { h = maxH; w = h * lagebild.breite / lagebild.hoehe; }
+    const x = RAND + (r.innen - w) / 2;
+    r.pdf.bild(x, r.y + 4, w, h, lagebild);
+    r.pdf.rahmen(x, r.y + 4, w, h, { rand: "#9aa3ad", staerke: 0.6 });
+    r.y += h + 14;
+    r.absatz(`Stand: ${lagebild.zeit ? `${datumZeit(lagebild.zeit)} Uhr` : "—"} · Abbild des taktischen Arbeitsblatts${lagebild.karte ? ` · Kartengrundlage ${KARTEN_QUELLE}` : ""}.`, { groesse: 8.5, farbe: FARBE.grau });
+  }
+
+  // ===== Teil 3/4: Einsatztagebuch ===========================================
+  r.teil(teilEtb, "Einsatztagebuch", kopfzeile);
   const uhrz = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const etb = d.etb;
   r.unterabschnitt("Wer wurde informiert?");
@@ -444,6 +461,8 @@ export async function oeffneLagebericht(ctx) {
   const meldung = sheet.querySelector("[data-meldung]");
   try {
     const daten = await api.lageberichtDaten();
+    const lb = await api.lagebildLesen();
+    daten.lagebild = lb ? { ...(await lagebildAlsJpeg(lb)), karte: lb.karte } : null;
     const bytes = lageberichtErstellen(daten);
     const name = dateiname(daten.uebersicht.einsatz);
     const blob = new Blob([bytes], { type: "application/pdf" });

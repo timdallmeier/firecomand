@@ -2,7 +2,7 @@
 // Eigenes PDF – bewusst NICHT Teil des Lageberichts. Dauer je Person aufgerundet auf volle 15 Minuten.
 
 import { api } from "./api.js";
-import { ABRECHNUNG_TAKT_MIN, funktionName } from "./daten/struktur.js";
+import { einsatzOrt, ABRECHNUNG_TAKT_MIN, funktionName } from "./daten/struktur.js";
 import { Bericht, FARBE, RAND } from "./lagebericht.js";
 import { datumZeit, dialog, esc, toast } from "./ui.js";
 
@@ -25,7 +25,7 @@ export function kraeftelisteErstellen(d, elsNummer, ersteller) {
   const felder = [
     ["Einsatznummer (ELS)", elsNummer],
     ["Einsatzstichwort", e.stichwort],
-    ["Einsatzort / Objekt", e.ort],
+    ["Einsatzort", einsatzOrt(e)],
     ["Datum", new Date(e.beginn).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })],
     ["Einsatzbeginn", `${datumZeit(e.beginn)} Uhr`],
     ["Einsatzende", e.ende ? `${datumZeit(e.ende)} Uhr` : "Einsatz läuft noch"],

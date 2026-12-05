@@ -36,16 +36,23 @@ const zahl = (n) => (Math.round(n * 100) / 100).toString();
 
 export class PdfDokument {
   constructor({ breite = 595.28, hoehe = 841.89 } = {}) {
-    this.b = breite;
-    this.h = hoehe;
-    this.seiten = [];
+    this.hochB = breite;
+    this.hochH = hoehe;
+    this.seiten = [];          // je Seite: Befehlsliste mit .b/.h (Hoch- oder Querformat)
+    this.bilder = [];          // JPEG-Bilder: { bytes: Uint8Array, breite, hoehe }
     this.neueSeite();
   }
 
   get seitenzahl() { return this.seiten.length; }
 
-  neueSeite() {
+  get b() { return this.seite.b; }
+  get h() { return this.seite.h; }
+
+  /** Neue Seite; quer = DIN A4 im Querformat. */
+  neueSeite({ quer = false } = {}) {
     this.seite = [];
+    this.seite.b = quer ? this.hochH : this.hochB;
+    this.seite.h = quer ? this.hochB : this.hochH;
     this.seiten.push(this.seite);
     return this.seiten.length;
   }
@@ -135,6 +142,13 @@ export class PdfDokument {
     this.rahmen(x - r, y - r, 2 * r, 2 * r, { fuellung, radius: r });
   }
 
+  /** JPEG-Bild (Bytes) in den Rahmen x/y/w/h setzen. */
+  bild(x, y, w, h, { bytes, breite, hoehe }) {
+    this.bilder.push({ bytes, breite, hoehe });
+    const n = this.bilder.length;
+    this.seite.push(`q ${zahl(w)} 0 0 ${zahl(h)} ${zahl(x)} ${zahl(this.h - y - h)} cm /Im${n} Do Q`);
+  }
+
   /** Erzeugt die PDF-Datei als Uint8Array. */
   erzeugen({ titel = "", autor = "" } = {}) {
     const objekte = [];
@@ -144,11 +158,19 @@ export class PdfDokument {
     const f1 = neu("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const f2 = neu("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     const kinder = [];
+    let bildDict = "";
+    this.bilder.forEach((b, i) => {
+      let roh = "";
+      for (let k = 0; k < b.bytes.length; k += 8192) roh += String.fromCharCode.apply(null, b.bytes.subarray(k, k + 8192));
+      const nr = neu(`<< /Type /XObject /Subtype /Image /Width ${b.breite} /Height ${b.hoehe} /ColorSpace /DeviceRGB `
+        + `/BitsPerComponent 8 /Filter /DCTDecode /Length ${b.bytes.length} >>\nstream\n${roh}\nendstream`);
+      bildDict += ` /Im${i + 1} ${nr} 0 R`;
+    });
     for (const ops of this.seiten) {
       const inhalt = ops.join("\n");
       const strom = neu(`<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`);
-      kinder.push(neu(`<< /Type /Page /Parent ${seitenObj} 0 R /MediaBox [0 0 ${zahl(this.b)} ${zahl(this.h)}] `
-        + `/Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${strom} 0 R >>`));
+      kinder.push(neu(`<< /Type /Page /Parent ${seitenObj} 0 R /MediaBox [0 0 ${zahl(ops.b)} ${zahl(ops.h)}] `
+        + `/Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${bildDict ? ` /XObject <<${bildDict} >>` : ""} >> /Contents ${strom} 0 R >>`));
     }
     objekte[katalog - 1] = `<< /Type /Catalog /Pages ${seitenObj} 0 R >>`;
     objekte[seitenObj - 1] = `<< /Type /Pages /Kids [${kinder.map((k) => `${k} 0 R`).join(" ")}] /Count ${kinder.length} >>`;

@@ -14,7 +14,7 @@ import { FACT24_GRUPPEN,
   ABSCHNITTSARTEN, BEREICHE, BEREITSTELLUNGSRAUM_STATUS, EINSATZARTEN, FAHRZEUGSTATUS, GRUPPEN, KATEGORIEN,
   LINIENFARBEN, LINIENFORMEN, LINIENSTILE, STAERKE_FUNKTIONEN, START_STATUS, STATUS, STATUS_ERLAUBT, STATUS_WHITEBOARD, STATUS_IM_EINSATZ, ROLLEN, FUEHRUNGS_FUNKTIONEN, rolleName, ETB_ARTEN, ETB_WEGE, leeresEtb, felder,
   fahrzeugstatusText, leereStaerke, leeresBoard, staerkeGesamt,
-  leererEinsatzstand, leeresPersonal, funktionName, ABRECHNUNG_TAKT_MIN, EZ_DIENST_START,
+  leererEinsatzstand, leeresPersonal, funktionName, ABRECHNUNG_TAKT_MIN, EZ_DIENST_START, ORTSTEILE, KARTEN, ortsteilName,
 } from "./struktur.js";
 
 export const MAX_MENGE = 1000000;
@@ -38,7 +38,7 @@ function ganzzahl(wert, feld = "Menge") {
 }
 
 const FELDNAME = { bearbeiter: "Name", funkrufname: "Funkrufname", bezeichnung: "Bezeichnung", standort: "Standort", bemerkungen: "Bemerkungen", stichwort: "Einsatzstichwort",
-  ort: "Einsatzort / Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe", fuehrungskraft: "Führungskraft",
+  ort: "Objekt", bemerkung: "Bemerkung", name: "Bezeichnung", text: "Text", label: "Beschriftung", groesse: "Größe", fuehrungskraft: "Führungskraft",
   etb_text: "Text", etb_partner: "Von / An", meldestelle: "Stelle", durch: "Durch", notiz: "Notiz", offene_punkte: "Offene Punkte" };
 
 function text(wert, feld, pflicht = false) {
@@ -117,6 +117,8 @@ export function einsatzAnlegen(stamm, daten, benutzer, optionen = {}) {
   if (!art.verfuegbar) throw new FachFehler(`${art.name} folgt in einer späteren Version.`);
   const stichwort = text(daten.stichwort, "stichwort", true);
   const ort = text(daten.ort, "ort", true);
+  const ortsteil = daten.ortsteil ?? null;
+  if (art.key === "gebunden" && !ORTSTEILE.some((o) => o.key === ortsteil)) throw new FachFehler("Bitte den Ortsteil wählen.");
   const bemerkung = text(daten.bemerkung, "bemerkung");
   if (optionen.standarddaten && !stamm.standarddatensatz) throw new FachFehler("Es ist noch kein Standarddatensatz hinterlegt.");
 
@@ -126,7 +128,7 @@ export function einsatzAnlegen(stamm, daten, benutzer, optionen = {}) {
   const einsatz = {
     id: stamm.naechste_einsatz_id,
     nummer: `${jahr}-${String(lfd).padStart(3, "0")}`,
-    art: art.key, stichwort, ort, bemerkung,
+    art: art.key, stichwort, ort, ortsteil, bemerkung,
     beginn, ende: null, status: "laufend",
     angelegt_von: benutzer,
     startbestand: optionen.standarddaten ? "standarddaten" : "leer",
@@ -1461,4 +1463,23 @@ export function bereitstellungsraumPruefen(d) {
       ? null : ganzzahl(d.kapazitaet_loeschzuege, "Kapazität (Löschzüge)"),
     status,
   };
+}
+
+// ---- Lagedarstellung: nur Vermerke (Kartenwahl, Löschen) im Protokoll – Striche nicht ------------
+export function lagedarstellungVermerken(einsatz, aktion, wert, benutzer) {
+  benutzer = benutzerName(benutzer);
+  if (!einsatz) throw new NichtGefunden("Einsatz existiert nicht.");
+  if (aktion === "karte" && wert !== null && !KARTEN[wert]) throw new FachFehler("Unbekannte Karte.");
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "lagedarstellung", "lagedarstellung",
+    aktion === "karte" ? "karte_gewaehlt" : "geloescht", null, aktion === "karte" ? (wert ? KARTEN[wert].titel : "kariertes Feld") : "alles gelöscht", benutzer)]);
+}
+/** Ortsteil nachtragen / ändern (z. B. für Einsätze aus älteren Versionen). */
+export function ortsteilSetzen(einsatz, key, benutzer) {
+  benutzer = benutzerName(benutzer);
+  if (!einsatz) throw new NichtGefunden("Einsatz existiert nicht.");
+  if (!ORTSTEILE.some((o) => o.key === key)) throw new FachFehler("Unbekannter Ortsteil.");
+  if (einsatz.ortsteil === key) return [];
+  const alt = einsatz.ortsteil ? ortsteilName(einsatz.ortsteil) : null;
+  einsatz.ortsteil = key;
+  return abschluss(einsatz, [eintrag(einsatz, "einsatz", "einsatz", "ortsteil", alt ? "geaendert" : "erfasst", alt, ortsteilName(key), benutzer)]);
 }

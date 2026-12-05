@@ -2,18 +2,28 @@
 // Beim Import wird jeder Wert geprüft. Fehlerhafte Dateien werden vollständig
 // abgelehnt, nie teilweise übernommen. Ältere Sicherungen (Schema 2) werden umgestellt.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10, migriereV10zuV11 } from "./migration.js";
-import { FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, PERSONAL_ORTE, STATUS_ERLAUBT,
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10, migriereV10zuV11, migriereV11zuV12 } from "./migration.js";
+import { KARTEN, ORTSTEILE, FACT24_GRUPPEN, ABSCHNITTSARTEN, EINSATZARTEN, ROLLEN, FUEHRUNGS_FUNKTIONEN, ETB_ARTEN, ETB_WEGE, leeresEtb, FAHRZEUGSTATUS, KATEGORIEN, LINIENFARBEN, LINIENFORMEN, LINIENSTILE, SCHEMA_VERSION, STAERKE_FUNKTIONEN, PERSONAL_ORTE, STATUS_ERLAUBT,
   felder, leereStammdaten, leeresBoard, leererEinsatzstand } from "./struktur.js";
 import { FachFehler, MAX_MENGE, bereitstellungsraumPruefen, jetzt } from "./service.js";
 
 export const DATEITYP = "FIRECOMMAND-Sicherung";
 
-export function sicherungErstellen(stamm, einsaetze, protokoll, benutzer) {
+export function sicherungErstellen(stamm, einsaetze, protokoll, benutzer, lagebilder = []) {
   return {
     typ: DATEITYP, schema: SCHEMA_VERSION, erstellt_am: jetzt(), erstellt_von: benutzer || null,
-    stamm, einsaetze, protokoll: protokoll.slice().sort((a, b) => a.id - b.id),
+    stamm, einsaetze, protokoll: protokoll.slice().sort((a, b) => a.id - b.id), lagebilder,
   };
+}
+const istBild = (v) => v === null || (typeof v === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 25_000_000);
+function lagebilderPruefen(liste, ids) {
+  if (!Array.isArray(liste)) return [];
+  return liste.filter((l) => l && ids.has(l.einsatz_id)).map((l) => {
+    if (!istBild(l.feld ?? null) || !istBild(l.oben ?? null) || !istBild(l.unten ?? null)
+      || (l.karte !== null && l.karte !== undefined && !KARTEN[l.karte])) ablehnen("Sicherung enthält eine fehlerhafte Lagedarstellung.");
+    return { einsatz_id: l.einsatz_id, karte: l.karte ?? null, feld: l.feld ?? null, oben: l.oben ?? null, unten: l.unten ?? null,
+      zeit: istZeit(l.zeit) ? l.zeit : null };
+  });
 }
 
 const istZahl = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_MENGE;
@@ -141,6 +151,7 @@ function einsatzPruefen(e, stamm) {
     ...(Array.isArray(x.gruppen) ? { gruppen: FACT24_GRUPPEN.filter((g) => x.gruppen.includes(g)) } : {}) }));
   return {
     id: e.id, nummer: String(e.nummer || e.id), art: e.art, stichwort: e.stichwort, ort: e.ort, bemerkung: e.bemerkung || "",
+    ortsteil: ORTSTEILE.some((o) => o.key === e.ortsteil) ? e.ortsteil : null,
     beginn: e.beginn, ende: typeof e.ende === "string" ? e.ende : null, status: e.status,
     angelegt_von: e.angelegt_von ?? null, beendet_von: e.beendet_von ?? null,
     bearbeiter: typeof e.bearbeiter === "string" ? e.bearbeiter.slice(0, 60) : null,
@@ -232,7 +243,7 @@ export function sicherungPruefen(roh) {
   try { d = typeof roh === "string" ? JSON.parse(roh) : roh; } catch { ablehnen("Die Datei ist keine gültige Sicherung (kein JSON)."); }
   if (!d || d.typ !== DATEITYP) ablehnen("Die Datei ist keine FIRECOMMAND-Sicherung.");
   const protokollRoh = (Array.isArray(d.protokoll) ? d.protokoll : []).filter((e) => e && typeof e.zeitpunkt === "string");
-  if ([2, 3, 4, 5, 6, 7, 8, 9, 10].includes(d.schema)) {
+  if ([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(d.schema)) {
     // Ältere Sicherung: erst umstellen, dann wie gewohnt prüfen
     if (!d.stamm || !Array.isArray(d.einsaetze)) ablehnen("Sicherung ist unvollständig.");
     if (d.schema <= 2) protokollRoh.push(...migriereV2zuV3(d.stamm, d.einsaetze));
@@ -243,7 +254,8 @@ export function sicherungPruefen(roh) {
     if (d.schema <= 7) protokollRoh.push(...migriereV7zuV8(d.stamm, d.einsaetze));
     if (d.schema <= 8) protokollRoh.push(...migriereV8zuV9(d.stamm, d.einsaetze));
     if (d.schema <= 9) protokollRoh.push(...migriereV9zuV10(d.stamm, d.einsaetze));
-    protokollRoh.push(...migriereV10zuV11(d.stamm, d.einsaetze));
+    if (d.schema <= 10) protokollRoh.push(...migriereV10zuV11(d.stamm, d.einsaetze));
+    protokollRoh.push(...migriereV11zuV12(d.stamm, d.einsaetze));
   } else if (d.schema !== SCHEMA_VERSION) {
     ablehnen(`Sicherung hat Version ${d.schema}, erwartet wird ${SCHEMA_VERSION}.`);
   }
@@ -256,5 +268,5 @@ export function sicherungPruefen(roh) {
     return g;
   });
   stamm.naechste_einsatz_id = Math.max(stamm.naechste_einsatz_id, Math.max(0, ...ids) + 1);
-  return { stamm, einsaetze, protokoll: protokollRoh.map(protokollEintrag), erstellt_am: d.erstellt_am || null, erstellt_von: d.erstellt_von || null };
+  return { stamm, einsaetze, protokoll: protokollRoh.map(protokollEintrag), lagebilder: lagebilderPruefen(d.lagebilder, ids), erstellt_am: d.erstellt_am || null, erstellt_von: d.erstellt_von || null };
 }

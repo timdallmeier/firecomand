@@ -7,11 +7,11 @@
 // Jede Schreiboperation liest Stammdaten und Einsatz, ändert sie und schreibt
 // beides samt Protokolleinträgen in EINER Transaktion.
 
-import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10, migriereV10zuV11 } from "./migration.js";
+import { migriereV2zuV3, migriereV3zuV4, migriereV4zuV5, migriereV5zuV6, migriereV6zuV7, migriereV7zuV8, migriereV8zuV9, migriereV9zuV10, migriereV10zuV11, migriereV11zuV12 } from "./migration.js";
 import { SCHEMA_VERSION, leereStammdaten } from "./struktur.js";
 
 const DB_NAME = "firecommand";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise = null;
 
@@ -30,6 +30,8 @@ function oeffnen() {
         const p = db.createObjectStore("protokoll", { keyPath: "id", autoIncrement: true });
         p.createIndex("einsatz", "einsatz_id");
       }
+      // Version 3: Lagedarstellung je Einsatz (nur aktueller Stand, getrennt vom Einsatz – große Bilddaten)
+      if (!db.objectStoreNames.contains("lagebilder")) db.createObjectStore("lagebilder", { keyPath: "einsatz_id" });
     };
     req.onsuccess = () => schemaAktualisieren(req.result).then(() => resolve(req.result), reject);
     req.onerror = () => reject(req.error);
@@ -62,6 +64,7 @@ function schemaAktualisieren(db) {
           if (stamm.schema < 9) eintraege.push(...migriereV8zuV9(stamm, einsaetze));
           if (stamm.schema < 10) eintraege.push(...migriereV9zuV10(stamm, einsaetze));
           if (stamm.schema < 11) eintraege.push(...migriereV10zuV11(stamm, einsaetze));
+          if (stamm.schema < 12) eintraege.push(...migriereV11zuV12(stamm, einsaetze));
           tx.objectStore("stamm").put(stamm, "stamm");
           for (const x of einsaetze) tx.objectStore("einsaetze").put(x);
           for (const x of eintraege) tx.objectStore("protokoll").add(x);
@@ -156,9 +159,12 @@ export async function protokollLesen(einsatzId = undefined, limit = Infinity) {
 }
 
 /** Ersetzt den kompletten Datenbestand (Wiederherstellen einer Sicherung). */
-export async function ersetzen(stamm, einsaetze, eintraege) {
+export async function ersetzen(stamm, einsaetze, eintraege, lagebilder = []) {
   const db = await oeffnen();
-  const tx = db.transaction(["stamm", "einsaetze", "protokoll"], "readwrite");
+  const tx = db.transaction(["stamm", "einsaetze", "protokoll", "lagebilder"], "readwrite");
+  const lb = tx.objectStore("lagebilder");
+  lb.clear();
+  for (const l of lagebilder) lb.put(l);
   const done = fertig(tx);
   tx.objectStore("stamm").put(stamm, "stamm");
   const es = tx.objectStore("einsaetze");
@@ -191,9 +197,10 @@ export async function dauerhaftAnfordern() {
  */
 export async function einsatzLoeschen(einsatzId, vermerk) {
   const db = await oeffnen();
-  const tx = db.transaction(["einsaetze", "protokoll"], "readwrite");
+  const tx = db.transaction(["einsaetze", "protokoll", "lagebilder"], "readwrite");
   const done = fertig(tx);
   tx.objectStore("einsaetze").delete(einsatzId);
+  tx.objectStore("lagebilder").delete(einsatzId);
   const p = tx.objectStore("protokoll");
   const cur = p.index("einsatz").openCursor(IDBKeyRange.only(einsatzId));
   cur.onsuccess = () => {
@@ -201,5 +208,28 @@ export async function einsatzLoeschen(einsatzId, vermerk) {
     if (c) { c.delete(); c.continue(); }
     else if (vermerk) p.add(vermerk);
   };
+  await done;
+}
+
+// ---- Lagedarstellung: nur der aktuelle Stand je Einsatz --------------------------------
+export async function lagebildLesen(einsatzId) {
+  const db = await oeffnen();
+  const tx = db.transaction(["lagebilder"], "readonly");
+  const r = tx.objectStore("lagebilder").get(einsatzId);
+  await fertig(tx);
+  return r.result || null;
+}
+export async function lagebilderLesen() {
+  const db = await oeffnen();
+  const tx = db.transaction(["lagebilder"], "readonly");
+  const r = tx.objectStore("lagebilder").getAll();
+  await fertig(tx);
+  return r.result || [];
+}
+export async function lagebildSchreiben(daten) {
+  const db = await oeffnen();
+  const tx = db.transaction(["lagebilder"], "readwrite");
+  const done = fertig(tx);
+  tx.objectStore("lagebilder").put(daten);
   await done;
 }

@@ -17,6 +17,8 @@
 //   #/bereitstellungsraeume     Bereitstellungsräume (vorbereitet, folgt)
 
 import { api, setzeBearbeiter, setzeEinsatz } from "./api.js";
+import { einsatzOrt } from "./daten/struktur.js";
+import { zeigeLagedarstellung } from "./lagedarstellung.js";
 import { oeffneBestand, zeigeAtemschutz } from "./atemschutz.js";
 import { oeffneAnzahl, oeffneVorrat } from "./bestaende.js";
 import { zeigeBoard } from "./board.js";
@@ -166,7 +168,7 @@ function einsatzLeiste(d) {
         <button class="knopf" type="button" data-aktion="mehr" aria-haspopup="dialog">Mehr ▾</button>
       </div>
       <div class="el-sub">
-        <span class="el-ort">${esc(e.ort)} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}</span>
+        <span class="el-ort">${esc(einsatzOrt(e))} · ${laufend ? `<b class="laufend-text">seit ${esc(dauer(e.beginn))}</b>` : `beendet ${esc(datumZeit(e.ende))}`}</span>
         ${laufend ? `<button class="el-person" type="button" data-aktion="bearbeiter" title="Übergabe / Übernahme">${esc(personKurz(e))} ›</button>`
           : `<span class="el-person-text">· ${esc(personKurz(e))}</span>`}
       </div>
@@ -240,6 +242,8 @@ async function darstellen() {
     zeigeNachalarmierung(m, ctx);
   } else if (zustand.ansicht === "anwesend") {
     zeigeAnwesende(m, ctx);
+  } else if (zustand.ansicht === "lage") {
+    zeigeLagedarstellung(m, ctx);
   } else if (d.einsatz.art === "flaeche") {
     m.innerHTML = einsatzLeiste(d);
     const platz = document.createElement("div");
@@ -426,7 +430,7 @@ async function navigieren() {
       zustand.einsatzId = Number(teile[1]);
       zustand.ansicht = { ressourcen: "ressourcen", abschnitte: "abschnitte", fahrzeuge: "fahrzeuge",
         abrollbehaelter: "abrollbehaelter", atemschutz: "atemschutz", nachschub: "nachschub", etb: "etb",
-        nachalarmierung: "nachalarmierung", anwesend: "anwesend" }[teile[2]] || "hub";
+        nachalarmierung: "nachalarmierung", anwesend: "anwesend", lage: "lage" }[teile[2]] || "hub";
       if (zustand.ansicht === "ressourcen") { location.replace(`#/einsatz/${zustand.einsatzId}`); return; }
       setzeEinsatz(zustand.einsatzId);
       if (zustand.ansicht === "abschnitte") {
@@ -493,7 +497,7 @@ document.getElementById("inhalt").addEventListener("click", (e) => {
   if (e.target.closest("#btn-sicherung")) oeffneSicherung({ neuLaden: async () => { await neuLaden(); }, nachImport: () => navigieren() });
 });
 // Fußzeile: rechtliche Hinweise (bewusst knapp, öffnen sich erst auf Antippen)
-const APP_VERSION = "10.7";
+const APP_VERSION = "11";
 
 // Kein Seiten-Zoom (Safari/iPad): Zwei-Finger-Zoom der Seite sperren. Die Einsatzabschnitte
 // zoomen über eigene Zeigerereignisse und sind davon nicht betroffen.
@@ -531,11 +535,11 @@ document.getElementById("hinweisband").addEventListener("click", (e) => {
 });
 window.addEventListener("hashchange", navigieren);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && !dialogOffen() && zustand.einsatzId !== null && zustand.ansicht !== "abschnitte") neuLaden();
+  if (!document.hidden && !dialogOffen() && zustand.einsatzId !== null && !["abschnitte", "lage"].includes(zustand.ansicht)) neuLaden();
   if (!document.hidden) bildschirmAn(einsatzLaeuft());
 });
 document.addEventListener("dialog-geschlossen", () => {
-  if (zustand.daten && !["abschnitte", "fahrzeuge", "abrollbehaelter", "atemschutz"].includes(zustand.ansicht)) darstellen();
+  if (zustand.daten && !["abschnitte", "fahrzeuge", "abrollbehaelter", "atemschutz", "lage"].includes(zustand.ansicht)) darstellen();
   if (zustand.daten && !einsatzLaeuft()) bildschirmAn(false);
 });
 

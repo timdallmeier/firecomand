@@ -2,7 +2,7 @@
 
 import { letzteRolle, rolleBinden, rolleFelder } from "./fuehrung.js";
 import { api } from "./api.js";
-import { EINSATZARTEN } from "./daten/struktur.js";
+import { ORTSTEILE, einsatzOrt, EINSATZARTEN } from "./daten/struktur.js";
 import { BEREITSTELLUNGSRAUM_STATUS } from "./daten/struktur.js";
 import { icon } from "./symbole.js";
 import { datumZeit, dauer, dialog, dialogSchliessen, esc, toast, zahl } from "./ui.js";
@@ -59,7 +59,7 @@ function einsatzKarte(e) {
         <span class="ek-status">${laufend ? "laufend" : "beendet"}</span>
       </span>
       <span class="ek-stichwort">${esc(e.stichwort)}</span>
-      <span class="ek-ort">${esc(e.ort)}</span>
+      <span class="ek-ort">${esc(einsatzOrt(e))}</span>
       <span class="ek-zeit">${esc(e.art_name)} · ${esc(datumZeit(e.beginn))}${laufend ? ` · seit ${esc(dauer(e.beginn))}` : ` – ${esc(datumZeit(e.ende))}`}</span>
     </a>`;
 }
@@ -90,7 +90,7 @@ export async function zeigeListe(main, { neuZeigen } = {}) {
 function loeschenAbfrage(e, danach) {
   const sheet = dialog({
     titel: "Einsatz endgültig löschen?",
-    sub: `${e.nummer} · ${e.stichwort} · ${e.ort}`,
+    sub: `${e.nummer} · ${e.stichwort} · ${einsatzOrt(e)}`,
     koerper: `
       <div class="meldung fehler" style="margin:0">Wenn du diesen Einsatz löschst, werden sämtliche zugehörigen Einsatzdaten,
         Ressourcen-Zuordnungen, Einsatzabschnitte, Whiteboard-Elemente und weiteren gespeicherten Informationen unwiderruflich entfernt.</div>
@@ -152,8 +152,10 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
       <div class="meldung fehler" data-meldung hidden></div>
       <div class="feldgruppe"><label for="n-stichwort">Einsatzstichwort *</label>
         <input id="n-stichwort" maxlength="80" autocomplete="off" placeholder="z. B. B3 Brand Industrie"></div>
-      <div class="feldgruppe"><label for="n-ort">Einsatzort / Objekt *</label>
-        <input id="n-ort" maxlength="120" autocomplete="off"></div>
+      ${art === "gebunden" ? `<div class="feldgruppe"><label>Einsatzort (Ortsteil) *</label>
+        <div class="ortsteil-wahl" data-ortsteil>${ORTSTEILE.map((o) => `<button type="button" data-ot="${o.key}" aria-pressed="false">${esc(o.name)}</button>`).join("")}</div></div>` : ""}
+      <div class="feldgruppe"><label for="n-ort">Objekt *</label>
+        <input id="n-ort" maxlength="120" autocomplete="off" placeholder="z. B. WBW 4, Oxygenstahlwerk 2"></div>
       <div class="feldgruppe"><label for="n-bearbeiter">Wer bearbeitet den Einsatz? *</label>
         <input id="n-bearbeiter" maxlength="60" autocomplete="name" value="${esc(bearbeiter)}" placeholder="Vor- und Nachname"></div>
       ${rolleFelder(vorgabe, "nr")}
@@ -168,6 +170,11 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
   const form = main.querySelector("form");
   const meldung = form.querySelector("[data-meldung]");
   const rolle = rolleBinden(form, vorgabe, "nr");
+  let ortsteil = null;
+  form.querySelectorAll("[data-ot]").forEach((b) => b.addEventListener("click", () => {
+    ortsteil = b.dataset.ot;
+    form.querySelectorAll("[data-ot]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
   form.querySelector("#n-stichwort").focus();
   form.querySelector("[data-bem-zeigen]").addEventListener("click", (ev) => {
     ev.currentTarget.hidden = true;
@@ -181,11 +188,13 @@ export async function zeigeNeuFormular(main, art, { nachAnlegen, bearbeiter = ""
       art,
       stichwort: form.querySelector("#n-stichwort").value,
       ort: form.querySelector("#n-ort").value,
+      ortsteil,
       bemerkung: form.querySelector("#n-bem").value,
     };
     const name = form.querySelector("#n-bearbeiter").value.trim();
     if (!daten.stichwort.trim()) return fehler("Bitte ein Einsatzstichwort eintragen.", "#n-stichwort");
-    if (!daten.ort.trim()) return fehler("Bitte den Einsatzort / das Objekt eintragen.", "#n-ort");
+    if (art === "gebunden" && !ortsteil) return fehler("Bitte den Ortsteil wählen.", "[data-ot]");
+    if (!daten.ort.trim()) return fehler("Bitte das Objekt eintragen.", "#n-ort");
     if (!name) return fehler("Bitte eintragen, wer den Einsatz bearbeitet.", "#n-bearbeiter");
     form.querySelector('button[type="submit"]').disabled = true;
     try {

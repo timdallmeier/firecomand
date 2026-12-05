@@ -77,6 +77,11 @@ export const api = {
   besatzungSetzen: (objektId, ids) => imEinsatz((stamm, e) => svc.besatzungSetzen(stamm, e, objektId, ids, bearbeiter)),
   personGeht: (id) => imEinsatz((stamm, e) => svc.personGeht(stamm, e, id, bearbeiter)),
   personAendern: (id, daten) => imEinsatz((stamm, e) => svc.personAendern(e, id, daten, bearbeiter)),
+  // ---- Lagedarstellung (Bilddaten getrennt vom Einsatz; nur der aktuelle Stand) ----
+  lagebildLesen: () => ausfuehren(() => speicher.lagebildLesen(einsatzId)),
+  lagebildSpeichern: (daten) => ausfuehren(() => speicher.lagebildSchreiben({ ...daten, einsatz_id: einsatzId, zeit: svc.jetzt() })),
+  lagedarstellungVermerken: (aktion, wert) => imEinsatz((stamm, e) => svc.lagedarstellungVermerken(e, aktion, wert, bearbeiter)),
+  ortsteilSetzen: (key) => imEinsatz((stamm, e) => svc.ortsteilSetzen(e, key, bearbeiter)),
   elsNummer: (nr) => imEinsatz((stamm, e) => svc.elsNummerSetzen(e, nr, bearbeiter)),
   einsatzUebergeben: (daten) => imEinsatz((stamm, e) => svc.einsatzUebergeben(e, daten, bearbeiter)),
   // ---- Einsatztagebuch und Meldeliste ----
@@ -157,13 +162,13 @@ export const api = {
     const zeit = svc.jetzt();
     await speicher.schreiben(null, ({ stamm }) => { stamm.letzte_sicherung = zeit; return {}; });
     const { stamm } = await speicher.lesen();
-    return sicherungErstellen(stamm, await speicher.einsaetzeLesen(), await speicher.protokollLesen(), bearbeiter);
+    return sicherungErstellen(stamm, await speicher.einsaetzeLesen(), await speicher.protokollLesen(), bearbeiter, await speicher.lagebilderLesen());
   }),
   sicherungPruefen: (text) => ausfuehren(async () => sicherungPruefen(text)),
   sicherungEinspielen: (g) => ausfuehren(async () => {
     const eintrag = { einsatz_id: null, zeitpunkt: svc.jetzt(), bereich: "system", kategorie_key: "system", ziel: "sicherung",
       aktion: "wiederhergestellt", alter_wert: null, neuer_wert: g.erstellt_am, benutzer: bearbeiter, quelle: "sicherung" };
-    await speicher.ersetzen(g.stamm, g.einsaetze, [...g.protokoll, eintrag]);
+    await speicher.ersetzen(g.stamm, g.einsaetze, [...g.protokoll, eintrag], g.lagebilder || []);
   }),
   dauerhaftAnfordern: () => speicher.dauerhaftAnfordern(),
 };

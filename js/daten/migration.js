@@ -294,3 +294,10 @@ export function migriereV10zuV11(stamm, einsaetze) {
   stamm.schema = 11;
   return eintraege;
 }
+
+/** Schema 11 → 12: Ortsteil für gebundene Einsätze. Bestehende Einsätze: Ortsteil leer (nachtragbar). */
+export function migriereV11zuV12(stamm, einsaetze) {
+  for (const e of einsaetze) if (e.ortsteil === undefined) e.ortsteil = null;
+  stamm.schema = 12;
+  return [];
+}

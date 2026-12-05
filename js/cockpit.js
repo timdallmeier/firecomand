@@ -99,12 +99,13 @@ export function zeigeCockpit(main, ctx) {
     </section>`;
 
   const bereiche = `
-    <nav class="cp-bereiche">
+    <nav class="cp-bereiche cp-bereiche-6">
       <a class="knopf" href="#/einsatz/${id}/abschnitte">Einsatzabschnitte <span>${d.abschnitte.anzahl || ""}</span></a>
-      <a class="knopf" href="#/einsatz/${id}/etb">Einsatztagebuch</a>
+      <a class="knopf" href="#/einsatz/${id}/lage">Lagedarstellung</a>
       <a class="knopf" href="#/einsatz/${id}/nachalarmierung">Nachalarmierung</a>
-      <a class="knopf" href="#/einsatz/${id}/atemschutz">Atemschutz</a>
+      <a class="knopf" href="#/einsatz/${id}/etb">Einsatztagebuch</a>
       <a class="knopf" href="#/einsatz/${id}/nachschub">Nachschub</a>
+      <a class="knopf" href="#/einsatz/${id}/atemschutz">Atemschutz</a>
     </nav>`;
 
   main.innerHTML = ctx.einsatzLeiste() + `<div class="cockpit">${kennzahlen}${fahrzeuge}${abr}${bereiche}</div>`;

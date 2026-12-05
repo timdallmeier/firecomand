@@ -2,7 +2,7 @@
 // Es wird nichts ergänzt oder geschätzt – fehlende Angaben stehen als „nicht erfasst“ im Text.
 
 import { api } from "./api.js";
-import { fwText, rdText, staerkeText } from "./daten/struktur.js";
+import { einsatzOrt, fwText, rdText, staerkeText } from "./daten/struktur.js";
 import { personKurz } from "./fuehrung.js";
 import { dialog, dialogSchliessen, esc, toast } from "./ui.js";
 
@@ -11,7 +11,7 @@ const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit"
 /** Baut den Text der Lagemeldung. eigene = { lage, massnahmen, nachforderungen } */
 export function lagemeldungText(d, board, eigene, zeit = new Date().toISOString()) {
   const e = d.einsatz;
-  const zeilen = [`Lagemeldung ${uhr(zeit)} Uhr – Einsatz ${e.nummer} · ${e.stichwort} · ${e.ort}`];
+  const zeilen = [`Lagemeldung ${uhr(zeit)} Uhr – Einsatz ${e.nummer} · ${e.stichwort} · ${einsatzOrt(e)}`];
   if (eigene.lage?.trim()) zeilen.push(`Lage: ${eigene.lage.trim()}`);
   if (eigene.massnahmen?.trim()) zeilen.push(`Maßnahmen: ${eigene.massnahmen.trim()}`);
 

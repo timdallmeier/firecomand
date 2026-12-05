@@ -1,4 +1,14 @@
-# FIRECOMMAND auf dem iPad – offline (Version 10.7)
+# FIRECOMMAND auf dem iPad – offline (Version 11)
+
+## Neu in Version 11 – Lagedarstellung
+- **Einsatzort (Ortsteil) ist Pflicht** beim gebundenen Einsatz: Beeckerwerth, Bruckhausen, Hamborn, Schwelgern oder Walsum. Das Objekt bleibt Freitext. In der Kopfzeile steht z. B. „Beeckerwerth · Oxygenstahlwerk 2“.
+- **Cockpit mit 6 Kacheln:** Einsatzabschnitte · Lagedarstellung · Nachalarmierung, darunter Einsatztagebuch · Nachschub · Atemschutz.
+- **Lagedarstellung** = taktisches Arbeitsblatt: oben und unten je 8 Kästchen (Fahrzeug, taktisches Zeichen, Besatzung), in der Mitte das karierte Feld.
+  - Pencil zeichnet, Finger verschieben und zoomen (nur im Feld). „Mit Finger zeichnen“ schaltet um.
+  - Rot, Blau, Schwarz, Grün · dünn/dick · Radierer · Rückgängig (bis 10 Schritte) · „Alles löschen“ mit Rückfrage.
+  - **Bilddatei hinzufügen:** Ortsteil wählen – die Karte ersetzt das karierte Feld, die Zeichnung bleibt. Hineinzoomen bis 500 %. Kartengrundlage © OpenStreetMap-Mitwirkende.
+  - Gespeichert wird automatisch, immer nur das aktuelle Bild.
+- **Lagebericht:** eigene Seite „Lagedarstellung“ als DIN A4 quer mit dem Abbild des Arbeitsblatts.
 
 ## Neu in Version 10.7
 

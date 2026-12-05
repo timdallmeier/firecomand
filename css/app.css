@@ -1252,3 +1252,43 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .ms-fuss { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ms-fuss .knopf { width: 100%; min-height: 58px; justify-content: center; font-size: 17px; }
 .ms-fertig { background: var(--flaeche-3); border-color: var(--linie-stark); color: var(--text); }
+
+/* ===== V11 Lagedarstellung ===== */
+.ortsteil-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ortsteil-wahl button { min-height: 64px; border-radius: 12px; border: 2px solid var(--linie); background: var(--flaeche-2); color: var(--text);
+  font: inherit; font-size: 17px; font-weight: 650; cursor: pointer; padding: 6px; }
+.ortsteil-wahl button[aria-pressed="true"] { border-color: var(--akzent); background: #3a1d17; }
+.ortsteil-wahl button { position: relative; padding: 0 6px; }
+.ortsteil-wahl button[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 8px; font-size: 13px; color: var(--akzent); }
+@media (max-width: 700px) { .ortsteil-wahl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cp-bereiche.cp-bereiche-6 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cp-bereiche.cp-bereiche-6 .knopf { width: 100%; justify-content: center; }
+
+.lb-seite { display: grid; gap: 10px; margin-top: 12px; }
+.lb-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 14px; background: var(--flaeche); }
+.lb-gruppe { display: flex; gap: 6px; align-items: center; }
+.lb-farbe { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--flaeche); background: var(--f); box-shadow: 0 0 0 1px var(--linie-stark); cursor: pointer; }
+.lb-farbe[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
+.lb-gruppe.seg button { min-height: 44px; min-width: 46px; }
+.lb-strich { display: inline-block; width: 26px; border-radius: 3px; background: currentColor; }
+.lb-strich.duenn { height: 3px; } .lb-strich.dick { height: 7px; }
+.lb-knopf { min-height: 44px; padding: 0 11px; font-size: 15px; }
+.lb-knopf[aria-pressed="true"] { background: #fff; color: #111; border-color: #fff; }
+.lb-abstand { flex: 1; }
+.lb-blatt { position: relative; margin: 0 auto; aspect-ratio: 1308 / 1088; max-width: 100%; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 2px 18px rgba(0,0,0,.45); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.lb-vorlage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lb-streifen { position: absolute; left: 0; width: 100%; touch-action: none; }
+.lb-feld { position: absolute; overflow: hidden; touch-action: none; background: #eef0f2; outline: 1.2px solid #3a3a3a; }
+.lb-inhalt { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.lb-raster { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lb-karte { position: absolute; max-width: none; pointer-events: none; }
+.lb-zeichnung { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lb-quelle { position: absolute; right: 6px; bottom: 4px; font-size: 10.5px; color: #333; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 4px; pointer-events: none; }
+.lb-hinweis { margin: 0; text-align: center; font-size: 13.5px; }
+.lb-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lb-wahl button { display: grid; gap: 2px; text-align: left; padding: 14px 16px; min-height: 70px; border-radius: 12px; border: 2px solid var(--linie);
+  background: var(--flaeche-2); color: var(--text); font: inherit; font-size: 17px; cursor: pointer; }
+.lb-wahl button span { font-size: 14px; color: var(--text-2); }
+.lb-wahl button.vorgewaehlt { border-color: var(--akzent); }
+.lb-wahl button.ohne { border-style: dashed; }
