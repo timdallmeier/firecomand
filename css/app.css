@@ -1292,3 +1292,50 @@ a.na-zeile:hover { border-color: var(--linie-stark); }
 .lb-wahl button span { font-size: 14px; color: var(--text-2); }
 .lb-wahl button.vorgewaehlt { border-color: var(--akzent); }
 .lb-wahl button.ohne { border-style: dashed; }
+
+/* Version 11.1: Lagedarstellung im Vollbild – schmale Schiene, aufklappbare Palette und Menü */
+:root { --lb-oben: calc(env(safe-area-inset-top, 0px) + 8px); }
+html.app-modus { --lb-oben: max(calc(env(safe-area-inset-top, 24px) + 6px), 32px); }   /* iPad-Statusleiste frei lassen */
+body.lb-modus .kopf, body.lb-modus .fusszeile, body.lb-modus .hinweisband { display: none !important; }
+body.lb-modus { overflow: hidden; overscroll-behavior: none; }
+body.lb-modus .inhalt { max-width: none; padding: 0; margin: 0; }
+.lb-seite { position: fixed; z-index: 5; left: 0; right: 0; top: 0; bottom: 0; margin: 0;
+  padding: var(--lb-oben) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.lb-schiene { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 6px; border: 1px solid var(--linie); border-radius: 16px; background: var(--flaeche); }
+@media (orientation: portrait) {
+  .lb-seite { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .lb-schiene { flex-direction: row; padding: 6px 8px; }
+}
+.lb-buehne { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.lb-buehne .lb-blatt { max-width: 100%; max-height: 100%; }
+@media (orientation: portrait) { .lb-buehne { place-items: start center; } }   /* Hochformat: Blatt direkt unter die Leiste */
+.lb-abstand { flex: 1; }
+.lb-ikon { width: 54px; height: 54px; flex: none; display: grid; place-items: center; position: relative; border-radius: 12px; border: 1px solid transparent;
+  background: transparent; color: var(--text-1, #e8eaed); cursor: pointer; text-decoration: none; padding: 0; }
+.lb-ikon svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lb-ikon:active { background: var(--linie); }
+.lb-ikon:disabled { opacity: .35; }
+.lb-ikon[aria-expanded="true"], .lb-ikon[aria-pressed="true"] { background: #fff; color: #111; }
+.lb-zoom { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; border-color: var(--linie); height: 40px; }
+.lb-punkt { position: absolute; right: 7px; bottom: 7px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--flaeche); }
+.lb-punkt.dick { width: 16px; height: 16px; right: 5px; bottom: 5px; }
+.lb-pop { position: absolute; z-index: 30; background: var(--flaeche); border: 1px solid var(--linie-stark, #3a3f47); border-radius: 16px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.5); padding: 10px; }
+.lb-palette { display: flex; align-items: center; gap: 10px; }
+.lb-palette .lb-farbe { width: 46px; height: 46px; }
+.lb-palette .lb-gruppe.seg button { min-height: 46px; min-width: 52px; }
+.lb-radierer { border-color: var(--linie); }
+.lb-menue { display: grid; gap: 4px; width: 300px; }
+.lb-menue-kopf { display: grid; gap: 2px; padding: 6px 10px 10px; border-bottom: 1px solid var(--linie); margin-bottom: 4px; }
+.lb-menue-kopf span { font-size: 14px; color: var(--text-2); }
+.lb-menue button { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 0 12px; border-radius: 10px;
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
+.lb-menue button:active { background: var(--linie); }
+.lb-menue button.gefahr { color: var(--akzent); }
+.lb-menue hr { border: 0; border-top: 1px solid var(--linie); margin: 4px 0; width: 100%; }
+.lb-menue p { margin: 6px 10px 2px; font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.lb-schalter { width: 40px; height: 24px; border-radius: 12px; background: var(--linie-stark, #3a3f47); position: relative; transition: background .15s; }
+.lb-schalter::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.lb-menue button[aria-pressed="true"] .lb-schalter { background: #2f9e57; }
+.lb-menue button[aria-pressed="true"] .lb-schalter::after { left: 19px; }

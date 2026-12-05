@@ -421,7 +421,7 @@ async function navigieren() {
   zustand.ansicht = null;
   setzeBearbeiter(bearbeiter);
   if (zustand.board) { zustand.board.beenden(); zustand.board = null; }
-  document.body.classList.remove("board-modus");
+  document.body.classList.remove("board-modus", "lb-modus");
   document.body.classList.toggle("im-einsatz", teile[0] === "einsatz");
   setzeEinsatz(null);
   window.scrollTo(0, 0);

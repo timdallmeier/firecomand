@@ -181,24 +181,46 @@ export async function zeigeLagedarstellung(main, ctx) {
   const pct = (v, g) => `${(v / g) * 100}%`;
   const werkzeug = { farbe: FARBEN[0].wert, staerke: "duenn", radierer: false, finger: false };
 
+  const ICON = {
+    zurueck: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
+    stift: `<svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M13.8 6.8l3.4 3.4"/></svg>`,
+    radierer: `<svg viewBox="0 0 24 24"><path d="M8.5 19.5h11"/><path d="M4.6 15.1l9.5-9.5a2 2 0 0 1 2.8 0l2.5 2.5a2 2 0 0 1 0 2.8l-8.3 8.3a1 1 0 0 1-.7.3H8a1 1 0 0 1-.7-.3l-2.7-2.7a1 1 0 0 1 0-1.4z"/><path d="M9.3 10.4l5.3 5.3"/></svg>`,
+    zurueckNehmen: `<svg viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/></svg>`,
+    menue: `<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`,
+  };
+
+  document.body.classList.add("lb-modus");
   main.innerHTML = `
-    ${ctx.einsatzLeiste()}
     <div class="lb-seite">
-      <div class="lb-leiste" ${laufend ? "" : "hidden"}>
+      <nav class="lb-schiene" aria-label="Lagedarstellung">
+        <a class="lb-ikon" href="#/einsatz/${e.id}" aria-label="Zurück zum Einsatz">${ICON.zurueck}</a>
+        ${laufend ? `<button class="lb-ikon lb-werkzeug" type="button" data-werkzeug aria-label="Stift, Farbe und Radierer" aria-expanded="false">
+            <span data-werkzeug-ikon>${ICON.stift}</span><i class="lb-punkt" data-werkzeug-punkt></i></button>
+          <button class="lb-ikon" type="button" data-zurueck disabled aria-label="Rückgängig">${ICON.zurueckNehmen}</button>` : ""}
+        <button class="lb-ikon lb-zoom" type="button" data-zoom-reset aria-label="Zoom zurücksetzen">100 %</button>
+        <span class="lb-abstand"></span>
+        <button class="lb-ikon" type="button" data-menue aria-label="Menü" aria-expanded="false">${ICON.menue}</button>
+      </nav>
+      ${laufend ? `<div class="lb-pop lb-palette" data-palette hidden>
         <div class="lb-gruppe">${FARBEN.map((f, i) => `<button class="lb-farbe" type="button" data-farbe="${f.wert}" style="--f:${f.wert}" aria-label="${f.name}" aria-pressed="${i === 0}"></button>`).join("")}</div>
         <div class="lb-gruppe seg">
           <button type="button" data-staerke="duenn" aria-pressed="true" aria-label="Dünn"><span class="lb-strich duenn"></span></button>
           <button type="button" data-staerke="dick" aria-pressed="false" aria-label="Dick"><span class="lb-strich dick"></span></button>
         </div>
-        <button class="knopf lb-knopf" type="button" data-radierer aria-pressed="false">Radierer</button>
-        <button class="knopf lb-knopf" type="button" data-zurueck disabled>↶ Rückgängig</button>
-        <span class="lb-abstand"></span>
-        <button class="knopf lb-knopf" type="button" data-zoom-reset>100 %</button>
-        <button class="knopf lb-knopf" type="button" data-finger aria-pressed="false">Mit Finger zeichnen</button>
-        <button class="knopf knopf-primaer lb-knopf" type="button" data-karte>Bilddatei hinzufügen</button>
-        <button class="knopf knopf-flach lb-knopf" type="button" data-loeschen>Alles löschen</button>
+        <button class="lb-ikon lb-radierer" type="button" data-radierer aria-pressed="false" aria-label="Radierer">${ICON.radierer}</button>
+      </div>` : ""}
+      <div class="lb-pop lb-menue" data-menue-liste hidden>
+        <div class="lb-menue-kopf"><b>${esc(e.nummer)} · ${esc(e.stichwort)}</b><span>${esc(einsatzOrt(e))}${laufend ? "" : " · beendet, nur Ansicht"}</span></div>
+        ${laufend ? `<button type="button" data-karte>Bilddatei hinzufügen</button>
+        <button type="button" data-finger aria-pressed="false">Mit Finger zeichnen<span class="lb-schalter"></span></button>
+        <button type="button" class="gefahr" data-loeschen>Alles löschen</button>
+        <hr>
+        <button type="button" data-aktion="etb-neu">+ ETB</button>
+        <button type="button" data-aktion="lagemeldung">Lagemeldung</button>` : ""}
+        <button type="button" data-aktion="mehr">Weitere Aktionen</button>
+        <p>Pencil zeichnet · Finger verschieben und zoomen · Stift am Strichende kurz halten → Form · gespeichert wird automatisch</p>
       </div>
-      ${laufend ? "" : `<p class="meldung info" style="margin:0">Einsatz beendet – Lagedarstellung nur zur Ansicht.</p>`}
+      <div class="lb-buehne" data-buehne>
       <div class="lb-blatt" data-blatt>
         <svg class="lb-vorlage" viewBox="0 0 ${BLATT.w} ${BLATT.h}" preserveAspectRatio="none" aria-hidden="true">
           <rect width="${BLATT.w}" height="${BLATT.h}" fill="#d9d9d9"/>${kaestenSvg(OBEN_Y)}${kaestenSvg(UNTEN_Y)}
@@ -220,7 +242,7 @@ export async function zeigeLagedarstellung(main, ctx) {
           <span class="lb-quelle" data-quelle hidden>${esc(KARTEN_QUELLE)}</span>
         </div>
       </div>
-      <p class="lb-hinweis text-2">${esc(einsatzOrt(e))} · Pencil zeichnet · Finger verschieben und zoomen (nur im Feld) · gespeichert wird automatisch</p>
+      </div>
     </div>`;
 
   // ---- Elemente --------------------------------------------------------------------------
@@ -251,10 +273,10 @@ export async function zeigeLagedarstellung(main, ctx) {
   karteAnzeigen();
 
   // Blattgröße: so groß wie möglich, ohne dass die Seite scrollen muss
+  // Blatt so groß wie möglich in die freie Fläche (Bühne) einpassen
+  const buehne = main.querySelector("[data-buehne]");
   const groesse = () => {
-    const oben = blatt.getBoundingClientRect().top + window.scrollY;
-    const verfuegbarH = Math.max(320, window.innerHeight - oben - 44);
-    const breite = Math.min(blatt.parentElement.clientWidth, verfuegbarH * BLATT.w / BLATT.h);
+    const breite = Math.min(buehne.clientWidth, buehne.clientHeight * BLATT.w / BLATT.h);
     blatt.style.width = `${Math.floor(breite)}px`;
   };
   groesse();
@@ -279,6 +301,8 @@ export async function zeigeLagedarstellung(main, ctx) {
     zoomSetzen();
   };
   zoomKnopf?.addEventListener("click", () => { zoom.s = 1; zoom.x = 0; zoom.y = 0; zoomSetzen(); });
+  const beobachter = new ResizeObserver(() => { groesse(); zoomSetzen(); });
+  beobachter.observe(buehne);
   feldEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
     const r = feldEl.getBoundingClientRect();
@@ -534,6 +558,51 @@ export async function zeigeLagedarstellung(main, ctx) {
     }));
   });
 
+  // ---- Palette und Menü (aufklappbar) ---------------------------------------------------------
+  const palette = main.querySelector("[data-palette]");
+  const menue = main.querySelector("[data-menue-liste]");
+  const werkzeugKnopf = main.querySelector("[data-werkzeug]");
+  const menueKnopf = main.querySelector("[data-menue]");
+  const popZu = () => {
+    for (const [pop, knopf] of [[palette, werkzeugKnopf], [menue, menueKnopf]]) {
+      if (pop) pop.hidden = true;
+      knopf?.setAttribute("aria-expanded", "false");
+    }
+  };
+  const popAuf = (pop, knopf) => {
+    const offen = pop.hidden;
+    popZu();
+    if (!offen) return;
+    pop.hidden = false;
+    knopf.setAttribute("aria-expanded", "true");
+    // neben (Querformat) bzw. unter (Hochformat) den Knopf legen
+    const r = knopf.getBoundingClientRect(), seite = main.querySelector(".lb-seite").getBoundingClientRect();
+    const quer = getComputedStyle(main.querySelector(".lb-seite")).gridTemplateColumns.split(" ").length > 1;
+    pop.style.left = `${Math.max(8, Math.min((quer ? r.right + 10 : r.left) - seite.left, seite.width - pop.offsetWidth - 8))}px`;
+    pop.style.top = `${Math.max(8, Math.min((quer ? r.top : r.bottom + 10) - seite.top, seite.height - pop.offsetHeight - 8))}px`;
+  };
+  const werkzeugAnzeigen = () => {
+    if (!werkzeugKnopf) return;
+    werkzeugKnopf.querySelector("[data-werkzeug-ikon]").innerHTML = werkzeug.radierer ? ICON.radierer : ICON.stift;
+    const punktEl = werkzeugKnopf.querySelector("[data-werkzeug-punkt]");
+    punktEl.hidden = werkzeug.radierer;
+    punktEl.style.background = werkzeug.farbe;
+    punktEl.classList.toggle("dick", werkzeug.staerke === "dick");
+  };
+  werkzeugAnzeigen();
+  werkzeugKnopf?.addEventListener("click", () => popAuf(palette, werkzeugKnopf));
+  menueKnopf?.addEventListener("click", () => popAuf(menue, menueKnopf));
+  palette?.addEventListener("click", (ev) => {
+    werkzeugAnzeigen();
+    if (ev.target.closest("[data-farbe], [data-radierer]")) setTimeout(popZu, 120);   // Farbe gewählt → Palette zu
+  });
+  menue.addEventListener("click", (ev) => { if (ev.target.closest("button:not([data-finger])")) popZu(); });
+  function aussenTippen(ev) {
+    if (ev.target.closest("[data-palette], [data-menue-liste], [data-werkzeug], [data-menue]")) return;
+    popZu();
+  }
+  document.addEventListener("pointerdown", aussenTippen, true);
+
   // ---- Verlassen: sofort speichern -----------------------------------------------------------
   const beiVerlassen = () => { if (!location.hash.endsWith("/lage")) aufraeumen?.(); };
   const sichtbar = () => { if (document.visibilityState === "hidden") speichern(); };
@@ -542,6 +611,9 @@ export async function zeigeLagedarstellung(main, ctx) {
   document.addEventListener("visibilitychange", sichtbar);
   aufraeumen = () => {
     speichern();
+    document.body.classList.remove("lb-modus");
+    beobachter.disconnect();
+    document.removeEventListener("pointerdown", aussenTippen, true);
     window.removeEventListener("hashchange", beiVerlassen);
     window.removeEventListener("resize", groesse);
     document.removeEventListener("visibilitychange", sichtbar);

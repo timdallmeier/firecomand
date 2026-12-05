@@ -4,6 +4,7 @@
 - **Einsatzort (Ortsteil) ist Pflicht** beim gebundenen Einsatz: Beeckerwerth, Bruckhausen, Hamborn, Schwelgern oder Walsum. Das Objekt bleibt Freitext. In der Kopfzeile steht z. B. „Beeckerwerth · Oxygenstahlwerk 2“.
 - **Cockpit mit 6 Kacheln:** Einsatzabschnitte · Lagedarstellung · Nachalarmierung, darunter Einsatztagebuch · Nachschub · Atemschutz.
 - **Lagedarstellung** = taktisches Arbeitsblatt: oben und unten je 8 Kästchen (Fahrzeug, taktisches Zeichen, Besatzung), in der Mitte das karierte Feld.
+  - **Vollbild:** schmale Leiste mit ← zurück, Stift (tippen → Farben, dünn/dick, Radierer), Rückgängig und Zoom (tippen → 100 %). Hinter ☰: Bilddatei hinzufügen, Mit Finger zeichnen, Alles löschen, + ETB, Lagemeldung, Weitere Aktionen. Querformat: Leiste links, Hochformat: oben.
   - Pencil zeichnet, Finger verschieben und zoomen (nur im Feld). „Mit Finger zeichnen“ schaltet um.
   - Rot, Blau, Schwarz, Grün · dünn/dick · Radierer · Rückgängig (bis 10 Schritte) · „Alles löschen“ mit Rückfrage.
   - **Formen:** Stift am Strichende kurz (½ Sekunde) still halten → Linie, Rechteck, Kreis/Ellipse oder Dreieck wird sauber gezogen. Ohne Pause bleibt der Strich freihand. Rückgängig macht aus der Form wieder den Freihandstrich.
