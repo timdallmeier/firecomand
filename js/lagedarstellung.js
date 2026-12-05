@@ -285,7 +285,10 @@ export async function zeigeLagedarstellung(main, ctx) {
   }, { passive: false });
 
   // ---- Zeichnen, Rückgängig, Speichern ---------------------------------------------------
-  const schritte = [];    // [{ flaeche, strich }] – höchstens 10, nur im Arbeitsspeicher
+  const schritte = [];    // [{ teile: [{ name, strich }] }] – höchstens 10, nur im Arbeitsspeicher
+  // Ein Strich darf über Kästchen und Feld laufen: je Fläche ein Teilstück, Rückgängig nimmt alle zusammen zurück.
+  const striche = (name) => schritte.flatMap((x) => x.teile).filter((t) => t.name === name).map((t) => t.strich);
+  const neuAufbauen = (namen) => { for (const n of new Set(namen)) flaechen[n].neuZeichnen(striche(n)); };
   const knoepfeAktualisieren = () => { if (zurueckKnopf) zurueckKnopf.disabled = !schritte.length; };
   let speicherTimer = null;
   let geaendert = false;
@@ -300,11 +303,11 @@ export async function zeigeLagedarstellung(main, ctx) {
     } catch (err) { geaendert = true; toast(`Lagedarstellung nicht gespeichert: ${err.message}`, "fehler"); }
   };
   const spaeterSpeichern = () => { geaendert = true; clearTimeout(speicherTimer); speicherTimer = setTimeout(speichern, 1200); };
-  const strichFertig = (name, strich) => {
-    schritte.push({ name, strich });
+  const strichFertig = (teile) => {
+    schritte.push({ teile });
     if (schritte.length > SCHRITTE) {
       const alt = schritte.shift();
-      flaechen[alt.name].einbrennen(alt.strich);
+      for (const t of alt.teile) flaechen[t.name].einbrennen(t.strich);
     }
     knoepfeAktualisieren();
     spaeterSpeichern();
@@ -312,7 +315,7 @@ export async function zeigeLagedarstellung(main, ctx) {
   zurueckKnopf?.addEventListener("click", () => {
     const s = schritte.pop();
     if (!s) return;
-    flaechen[s.name].neuZeichnen(schritte.filter((x) => x.name === s.name).map((x) => x.strich));
+    neuAufbauen(s.teile.map((t) => t.name));
     knoepfeAktualisieren();
     spaeterSpeichern();
   });
@@ -327,30 +330,48 @@ export async function zeigeLagedarstellung(main, ctx) {
   const strichBreite = () => (werkzeug.radierer ? RADIERER : STAERKEN[werkzeug.staerke]);
   const darfZeichnen = (ev) => laufend && (ev.pointerType === "pen" || ev.pointerType === "mouse" || (ev.pointerType === "touch" && werkzeug.finger));
 
-  let aktiv = null;   // { id, name, strich }
+  // Bildschirmbereich je Fläche (Feld: sichtbarer Ausschnitt, nicht die gezoomte Leinwand)
+  const bereich = (name) => (name === "feld" ? feldEl : flaechen[name].canvas).getBoundingClientRect();
+  const beruehrt = (r, a, b) => Math.max(a.clientX, b.clientX) >= r.left && Math.min(a.clientX, b.clientX) <= r.right
+    && Math.max(a.clientY, b.clientY) >= r.top && Math.min(a.clientY, b.clientY) <= r.bottom;
+
+  let aktiv = null;   // { id, teile: [{ name, strich }], offen: { name: strich }, letzter: {clientX, clientY, pressure, pointerType} }
   const zeichnenStart = (name, ev) => {
     const f = flaechen[name];
     const strich = { farbe: werkzeug.farbe, radierer: werkzeug.radierer, punkte: [punkt(f.canvas, ev, strichBreite())] };
-    aktiv = { id: ev.pointerId, name, strich };
+    aktiv = { id: ev.pointerId, teile: [{ name, strich }], offen: { [name]: strich }, letzter: ev };
     strichZeichnen(f.ctx, strich);
   };
   const zeichnenWeiter = (ev) => {
-    const f = flaechen[aktiv.name];
     const liste = ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev];
     for (const x of liste) {
-      const p = punkt(f.canvas, x, strichBreite());
-      const vorher = aktiv.strich.punkte[aktiv.strich.punkte.length - 1];
-      if (Math.hypot(p[0] - vorher[0], p[1] - vorher[1]) < 0.6) continue;
-      aktiv.strich.punkte.push(p);
-      segment(f.ctx, aktiv.strich, vorher, p);
+      const q = aktiv.letzter;
+      if (Math.hypot(x.clientX - q.clientX, x.clientY - q.clientY) < 0.5) continue;
+      const offen = {};
+      for (const name of Object.keys(flaechen)) {
+        if (!beruehrt(bereich(name), q, x)) continue;
+        const f = flaechen[name];
+        let strich = aktiv.offen[name];
+        if (!strich) {   // Fläche neu betreten: Teilstück ab dem letzten Punkt beginnen (Leinwand schneidet selbst ab)
+          strich = { farbe: werkzeug.farbe, radierer: werkzeug.radierer, punkte: [punkt(f.canvas, q, strichBreite())] };
+          aktiv.teile.push({ name, strich });
+        }
+        const vorher = strich.punkte[strich.punkte.length - 1];
+        const p = punkt(f.canvas, x, strichBreite());
+        strich.punkte.push(p);
+        segment(f.ctx, strich, vorher, p);
+        offen[name] = strich;
+      }
+      aktiv.offen = offen;
+      aktiv.letzter = { clientX: x.clientX, clientY: x.clientY, pressure: x.pressure, pointerType: x.pointerType };
     }
   };
-  const zeichnenEnde = () => { if (!aktiv) return; const a = aktiv; aktiv = null; strichFertig(a.name, a.strich); };
+  const zeichnenEnde = () => { if (!aktiv) return; const a = aktiv; aktiv = null; strichFertig(a.teile); };
   const zeichnenAbbrechen = () => {
     if (!aktiv) return;
-    const name = aktiv.name;
+    const namen = aktiv.teile.map((t) => t.name);
     aktiv = null;
-    flaechen[name].neuZeichnen(schritte.filter((x) => x.name === name).map((x) => x.strich));
+    neuAufbauen(namen);
   };
 
   // Streifen (Kästchen oben/unten): nur zeichnen, kein Zoom

@@ -7,6 +7,7 @@
   - Pencil zeichnet, Finger verschieben und zoomen (nur im Feld). „Mit Finger zeichnen“ schaltet um.
   - Rot, Blau, Schwarz, Grün · dünn/dick · Radierer · Rückgängig (bis 10 Schritte) · „Alles löschen“ mit Rückfrage.
   - **Bilddatei hinzufügen:** Ortsteil wählen – die Karte ersetzt das karierte Feld, die Zeichnung bleibt. Hineinzoomen bis 500 %. Kartengrundlage © OpenStreetMap-Mitwirkende.
+  - Ein Strich darf vom Kästchen bis in die Karte laufen (und umgekehrt). Der Kartenteil zoomt mit und bleibt am Ort; bei 100 % und im Lagebericht ist er durchgehend.
   - Gespeichert wird automatisch, immer nur das aktuelle Bild.
 - **Lagebericht:** eigene Seite „Lagedarstellung“ als DIN A4 quer mit dem Abbild des Arbeitsblatts.
 
